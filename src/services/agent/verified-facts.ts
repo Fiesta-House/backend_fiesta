@@ -1,4 +1,3 @@
-import { ADDON_CATALOG } from '../../config/constants';
 import { stripAssistantEmojis } from './emoji-policy';
 
 export interface VerifiedFactResult {

@@ -1,205 +1,81 @@
+import dayjs from 'dayjs';
 import OpenAI from 'openai';
+import { ADDON_CATALOG,DEFAULT_DURATION,EDITIONS_PENDING_OWNER_CONFIRMATION,MINIMUM_BOOKING_DEPOSIT,SERVICE_DURATIONS } from '../../config/constants';
+import { SEED_EDITION_INCLUSIONS } from '../../config/edition-inclusions';
+import prisma from '../../config/prisma';
+import {
+bookingDateFacts,
+formatCustomerDate,
+inBusinessTimezone,
+nextWeekRange,
+nowInBusinessTimezone
+} from '../../utils/time';
+import { bookingStateService } from '../booking/booking-state.service';
+import { bookingService } from '../booking/booking.service';
+import { knowledgeRetrieval } from '../knowledge/retrieval.service';
+import { customerReplyTemplates } from '../messaging/customer-reply.templates';
+import { notifyAdmin } from '../notifications/notification.service';
 import type { AgentService } from './agent.service';
-import { CHAT_MODEL, type ChatProvider } from './llm/provider';
 import {
-  addUsage,
-  BookingExtractor,
-  findExplicitDate,
-  findExplicitDayOfMonth,
-  InvalidDateError,
-  INVALID_DATE_REPLY,
-  resolveCalendarDate,
-  usageFromCompletion,
-  type TokenUsage,
-} from './extraction';
-import {
-  CANCELLATION_PROPOSAL_TTL_MS,
-  MAX_AGENT_COMPLETION_TOKENS,
-  MAX_HISTORY_MESSAGES,
-  MAX_RAG_CONTEXT_CHUNKS,
-  OFFICIAL_WEBSITE_URLS,
-  PACKAGE_PRICING_FALLBACK,
-  PAYMENT_CONFIRMATION_REQUIRED_REPLY,
-  PAYMENT_ALREADY_PENDING,
-  BOOKING_SLOT_UNAVAILABLE,
-  PAYMENT_ATTEMPTS_EXHAUSTED,
-  RESCHEDULE_COLLECTING_STEP,
-  RESCHEDULE_CONTEXT_TTL_MS,
-  PAYMENT_PROMPT_UNRECORDED,
-  PAYMENT_PROMPT_UNRECORDED_REPLY,
-  ADDON_NOTED_PREFIX,
-  ADDON_UNCHANGED_REPLY,
-  ADDON_QUOTED_PRICE_LABEL,
-  ADDON_BALANCE_REPLY,
-  BUDGET_HANDOFF_REPLY,
-  BRAND_RULES,
-  VOICE_RULES,
-  UNKNOWN_ANSWER_REPLY,
-  ADDON_LINK_REPLY,
-  EDITION_LINK_REPLY,
-} from './constants';
-import { RESCHEDULE_KEYWORD_PATTERN, normalizeQuotes } from './regex';
-import {
-  rememberBookingSlots as storeEarlySlots,
-  carriedOverStale,
-  closedDateReply,
-  earlySlotsExpired,
-  extractStatedSlots,
-  isUsableName,
-  knownSlotsLine,
-  lapsedCarryOver,
-  paymentLapsed,
-  sanitizeSlotValue,
-  sameDayClosedReply,
-  EARLY_SLOT_STEP,
-} from './slot-memory';
-import { addonDetail, addonQuantity, selectedAddons } from './addon-capture';
-import {
-  editionInText,
-  isCustomerNameQuestion,
-  repeatedCollectionQuestion,
-  savedCustomerNameReply,
-} from './reply-voice';
-import { enforceSlogan } from './slogan-guard';
-import {
-  applyEmojiPolicy,
-  emojiReplyType,
-  emojisIn,
-  enforceEmojiPolicy,
-  isOnlyEmojis,
-  stripAssistantEmojis,
-  templateEmojiReply,
-  EMOJI_PROMPT_RULE,
-  type EmojiReplyType,
-} from './emoji-policy';
-import {
-  claimCatalogLink,
-  explicitCatalogListRequest,
-  type CatalogKind,
-} from './catalog-policy';
-import {
-  bookingProgressReply,
-  addonPickQuestion,
-  carryOverQuestion,
-  nextStep,
-  openTimesReply,
-  sampleSlots,
-  STEP_QUESTIONS,
-  welcomePrefix,
+openTimesReply,
+sampleSlots
 } from './booking-progress';
 import {
-  createSchemaAlertLimiter,
-  isMissingColumnError,
-  safeSchemaDetails,
-  SCHEMA_MAINTENANCE_REPLY,
-} from '../../config/schema-readiness';
+claimCatalogLink,
+explicitCatalogListRequest
+} from './catalog-policy';
 import {
-  createVerifierEscalationLimiter,
-  currencyAmounts,
-  depositAmounts,
-  verifierCorrectionMessage,
-  verifyWithOneRetry,
-  type VerifierFacts,
+ADDON_LINK_REPLY,
+EDITION_LINK_REPLY,
+MAX_AGENT_COMPLETION_TOKENS,
+MAX_HISTORY_MESSAGES,
+MAX_RAG_CONTEXT_CHUNKS,
+OFFICIAL_WEBSITE_URLS
+} from './constants';
+import {
+emojiReplyType,
+enforceEmojiPolicy
+} from './emoji-policy';
+import {
+addUsage,
+resolveCalendarDate,
+usageFromCompletion,
+type TokenUsage
+} from './extraction';
+import { CHAT_MODEL } from './llm/provider';
+import {
+currencyAmounts,
+depositAmounts,
+verifierCorrectionMessage,
+verifyWithOneRetry,
+type VerifierFacts
 } from './output-verifier';
-import { SEED_EDITION_INCLUSIONS } from '../../config/edition-inclusions';
-import { EDITIONS_PENDING_OWNER_CONFIRMATION } from '../../config/constants';
-import { isFamilyPhotoCountQuestion } from './verified-facts';
-import {
-  buildBespokeReply,
-  buildBookingForSomeoneElseReply,
-  buildBusinessIntroductionReply,
-  buildAboutBusinessReply,
-  buildContactDetailsReply,
-  buildMixedIntentClarificationReply,
-  buildPackageBudgetReply,
-  legacyPackageReply,
-  isLashesQuestion,
-  LASHES_FAQ_REPLY,
-  buildPortfolioReply,
-  buildPostShootProcessReply,
-  buildRawFilesReply,
-  buildSocialMediaReply,
-  buildTravellingMothersReply,
-  buildWebsiteReply,
-  buildAdditionsReply,
-  formatCustomerTime,
-  buildBookingProposalConfirmation,
-  buildCancellationProposal,
-  buildPackageDepositProposal,
-  buildRescheduleProposalConfirmation,
-  isAddonListFollowUp as matchesAddonListFollowUp,
-  isAdditionsRequest,
-  isBespokeRequest,
-  isBookingForSomeoneElseRequest,
-  isBookingProcessRequest,
-  isPackageBudgetRequest,
-  isPostShootProcessRequest,
-  isRawFilesRequest,
-  isSocialMediaRequest,
-  isTravellingMothersRequest,
-  getReviewPageReply as buildReviewPageReply,
-  getSuspendingConceptGalleryReply as buildSuspendingConceptGalleryReply,
-  previousMessageRequestsConfirmation as matchesConfirmationRequest,
-} from './replies';
-import { knowledgeRetrieval } from '../knowledge/retrieval.service';
-import prisma from '../../config/prisma';
-import dayjs from 'dayjs';
-import { bookingService } from '../booking/booking.service';
-import { bookingStateService } from '../booking/booking-state.service';
-import { bookingDraftService } from '../booking/booking-draft.service';
-import { googleCalendarService } from '../calendar/calendar.service';
-import {
-  SERVICE_DURATIONS,
-  DEFAULT_DURATION,
-  MINIMUM_BOOKING_DEPOSIT,
-  PACKAGE_NAME_PATTERN,
-  PACKAGE_NAMES_FOR_EXTRACTION,
-  ADDON_CATALOG,
-  type AddonCatalogItem,
-} from '../../config/constants';
-import { mpesaService } from '../payment/mpesa.service';
-import {
-  circuitBreaker,
-  scoreSentiment,
-  DAILY_TOKEN_CAP,
-  FALLBACK_MESSAGE,
-  PROVIDER_OUTAGE_MESSAGE,
-  shouldNotifyOutage,
-  classifyProviderRateLimit,
-  isProviderRateLimitError,
-} from './resilience.service';
-import { notifyAdmin } from '../notifications/notification.service';
-import {
-  TILL_NAME,
-  TILL_NUMBER,
-  PAYMENT_MESSAGE_ROUTES,
-  parseMpesaMessage,
-  isValidTillPayment,
-} from './till-payment';
-import {
-  businessDay,
-  bookingDateFacts,
-  formatCustomerDate,
-  nextWeekRange,
-  inBusinessTimezone,
-  nowInBusinessTimezone,
-} from '../../utils/time';
-import { getBookingPolicyWindow } from '../../utils/booking-policy';
-import {
-  ConversationFlowMatcher,
-  isBusinessIdentityQuestion,
-  isDeferral,
-  isPlainGreeting,
-  rescheduleTargetText,
-} from './conversation-flow.matcher';
-import { customerReplyTemplates, formatCustomerReply } from '../messaging/customer-reply.templates';
-import { bookingAddonService } from '../booking/booking-addon.service';
 import { explicitlySelectedDeliveryMethod } from './photo-delivery-replies';
 import {
-  buildPackageCard as formatPackageCard,
-  getSameBookingSlotReply as buildSameBookingSlotReply,
-} from './package-replies';
-import { formatBookingDuration as formatAppointmentDuration } from './appointment-replies';
+buildBookingProposalConfirmation,
+buildRescheduleProposalConfirmation,
+formatCustomerTime
+} from './replies';
+import {
+editionInText,
+repeatedCollectionQuestion
+} from './reply-voice';
+import {
+scoreSentiment
+} from './resilience.service';
+import { enforceSlogan } from './slogan-guard';
+import {
+closedDateReply,
+earlySlotsExpired,
+extractStatedSlots,
+isUsableName,
+knownSlotsLine,
+sanitizeSlotValue
+} from './slot-memory';
+import {
+TILL_NAME,
+TILL_NUMBER
+} from './till-payment';
 
 export async function runAgent(this: AgentService, customerId: string, userMessage: string, history: { role: 'user'|'assistant', content: string }[] = [], platform: string = 'whatsapp'): Promise<{ content: string; tokensUsed: number; failureType?: string }> {
     const modelRunStartedAt = Date.now();
@@ -284,6 +160,7 @@ export async function runAgent(this: AgentService, customerId: string, userMessa
       return { content: 'Which package would you like for your session?', tokensUsed: 0 };
     }
     let calendarReply: string | null = null;
+    let calendarFallbackTriggered = false;
     const dateRangeResults = new Map<string, Awaited<ReturnType<typeof bookingService.getAvailableDates>>>();
     const checkDateRange = async (fromDate: string, toDate: string, service: string) => {
       const key = JSON.stringify([fromDate, toDate, service]);
@@ -295,7 +172,14 @@ export async function runAgent(this: AgentService, customerId: string, userMessa
       calendarReply = result.dates.length
         ? `Available dates for ${editionInText(service)}:\n${result.dates.map((entry) => `${formatCustomerDate(entry.date)}: ${sampleSlots(entry.slots).map(formatCustomerTime).join(', ')}`).join('\n')}\nWhich date and time would work for you?`
         : `${result.message} Which other date range would work for you?`;
-      return result;
+      return {
+        ...result,
+        dates: result.dates.map((entry) => ({
+          ...entry,
+          formattedDate: formatCustomerDate(entry.date),
+          openTimesFormatted: sampleSlots(entry.slots).map(formatCustomerTime),
+        })),
+      };
     };
     const checkCalendarSlots = async (date: string, service: string) => {
       const facts = bookingDateFacts(date);
@@ -307,7 +191,7 @@ export async function runAgent(this: AgentService, customerId: string, userMessa
         const reason = facts.isPast ? 'That date is in the past' : facts.isMonday ? 'Closed on Mondays'
           : Array.isArray(result) ? 'No slots are available' : result.reason;
         calendarReply = facts.isPast || facts.isMonday ? closedDateReply(facts) : `${day}: ${reason}. Which other date would work for you?`;
-        return { ...facts, status: 'closed', reason };
+        return { ...facts, formattedDate: day, status: 'closed', reason };
       }
       const requestedTime = statedSlots.time || currentSlots?.time;
       calendarReply = requestedTime && result.includes(requestedTime)
@@ -317,7 +201,7 @@ export async function runAgent(this: AgentService, customerId: string, userMessa
           : (date === nowInBusinessTimezone().format('YYYY-MM-DD'))
           ? `There are no more sessions available today for ${editionInText(service)}. Which other date would work for you?`
           : `${day} is fully booked for ${editionInText(service)}. Which other date would work for you?`;
-      return { ...facts, slots: result };
+      return { ...facts, formattedDate: day, openTimesFormatted: result.map(formatCustomerTime), slots: result };
     };
 
     // Fetch payment and deposit facts separately for every upcoming appointment.
@@ -347,7 +231,7 @@ export async function runAgent(this: AgentService, customerId: string, userMessa
           ? `SUCCESSFUL PAYMENT RECORDED via M-Pesa${paidPayment.mpesaReceipt ? ` (Receipt: ${paidPayment.mpesaReceipt})` : ''}. Do not ask the customer to pay this deposit again.`
           : 'No successful payment is recorded in this database lookup. This does NOT prove the customer has not paid. If she says she already paid, offer verification with the studio team; do not automatically tell her to pay again.';
 
-        return `${booking.service} â€” ${appointmentDate} (booking status: ${booking.status}). Package deposit: ${depositText}. Payment record: ${paymentFact}`;
+        return `${booking.service} - ${appointmentDate} (booking status: ${booking.status}). Package deposit: ${depositText}. Payment record: ${paymentFact}`;
       })
     );
 
@@ -443,8 +327,6 @@ ${contextString}`;
         currentMessageMentionsPackage &&
         !currentMessageMentionsAddon);
 
-    const includeAddonPricing = true;
-
     const packagePricingLine = includePackagePricing
       ? await this.getPackagePricingLine()
       : undefined;
@@ -476,6 +358,14 @@ ${contextString}`;
       /\b(?:inclusions?|included|include|comes?\s+with|compare|difference|duration|hours?|photos?|images?|outfits?|makeup|wig|photobook|mount|backdrop)\b/i.test(recentConversation)
     );
     const includeWorkflow = toolsEnabledForTurn || mentionsWorkflowTopic;
+    const includeAddonPricing =
+      currentMessageMentionsAddon ||
+      currentMessageRequestsPricing ||
+      includeWorkflow ||
+      /\b(?:add-?ons?|extras?|outfit|wig|makeup|power\s+suit|reel|sculpture|suspending|photobook)\b/i.test(recentConversation);
+    const includeWardrobePolicy =
+      includeEditions ||
+      /\b(?:outfit|gown|wardrobe|cloth(?:ing|es)?|dress(?:es)?|wear|partner|husband|child|children|kids|family|toddler|sister|friend|bring)\b/i.test(recentConversation);
 
     const fullSystemPrompt = this.getSystemPrompt(
       fullContext,
@@ -484,7 +374,7 @@ ${contextString}`;
       includeAddonPricing,
       packagePricingLine,
       recentConversation,
-      { includeEditions, includeWorkflow }
+      { includeEditions, includeWorkflow, includeWardrobePolicy, compactStyle: true }
     );
 
     const systemPrompt = toolsEnabledForTurn
@@ -505,11 +395,6 @@ ${contextString}`;
       ...history.slice(-MAX_HISTORY_MESSAGES),
       { role: 'user', content: userMessage }
     ];
-
-    // 3. Hybrid Extraction (for logging/debug, we'll let LLM handle the tool calls)
-    const extractor = new BookingExtractor();
-    const { details: extracted, usage: extractorUsage } = await extractor.extract(userMessage);
-    console.log('Extracted details:', extracted);
 
     // 4. Define the tools the AI can use
     const availableTools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
@@ -764,7 +649,7 @@ ${contextString}`;
     // then book), so the model can legitimately want to chain more than one
     // tool call in a single turn - loop until it returns plain text instead of
     // assuming a single round. A hard cap prevents a runaway loop.
-    const usage: TokenUsage = { ...extractorUsage };
+    const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0, completionCalls: 0 };
     const verifiedToolAmounts = new Set<number>();
     const verifiedToolDeposits = new Set<number>();
     let toolCalls = 0;
@@ -822,7 +707,7 @@ ${contextString}`;
               toolResponse = `ERROR: A booking/reschedule was already confirmed earlier in this same turn. The task is done - stop calling booking tools and just tell the customer it's confirmed.`;
             }
             else if (functionName === 'propose_booking') {
-              const requestedDate = this.getAuthoritativeRequestedDate(userMessage, args.date, extracted.date, history);
+              const requestedDate = this.getAuthoritativeRequestedDate(userMessage, args.date, requestedCalendarDate, history);
               const result = await this.executeProposeBookingTool(customerId, args.customerName, args.service, `${requestedDate}T${args.time}`);
               if (Number.isInteger(result.depositAmount) && result.depositAmount > 0) verifiedToolDeposits.add(result.depositAmount);
               proposedThisTurn = true;
@@ -944,7 +829,7 @@ const editionKey = (value: unknown) => String(value || '').toLowerCase().replace
               }
             }
             else if (functionName === 'get_available_slots') {
-              const requestedDate = this.getAuthoritativeRequestedDate(userMessage, args.date, extracted.date, history);
+              const requestedDate = this.getAuthoritativeRequestedDate(userMessage, args.date, requestedCalendarDate, history);
               // edition-guard-slots
 const editionKey = (value: unknown) => String(value || '').toLowerCase().replace(/^the\s+/, '').replace(/\s+(?:edition|package)$/, '').trim();
               if (knownService && args.service && !statedSlots.service && editionKey(knownService) !== editionKey(args.service)) {
@@ -1003,12 +888,14 @@ const editionKey = (value: unknown) => String(value || '').toLowerCase().replace
       if (nextWeekAvailability && knownService) {
         const range = nextWeekRange();
         await checkDateRange(range.fromDate, range.toDate, knownService);
+        calendarFallbackTriggered = true;
       } else if (requestedCalendarDate && knownService
         && (platform === 'whatsapp' || platform === 'web')
         && !/\b(cancel|reschedule|move|postpone|note|bringing)\b/i.test(userMessage)
         && (/\b(available|availability|slots?|open|closed|weekday|schedule)\b/i.test(userMessage)
           || /^\s*(?:\d{1,2}(?:st|nd|rd|th)?\s+|\d{4}-\d{2}-\d{2})/.test(userMessage))) {
         await checkCalendarSlots(requestedCalendarDate, knownService);
+        calendarFallbackTriggered = true;
       }
     }
     const modelContent = currentResponse.choices[0].message.content?.trim() || '';
@@ -1076,11 +963,12 @@ const editionKey = (value: unknown) => String(value || '').toLowerCase().replace
 
     const repeatedQuestionReply = !proposedThisTurn && !confirmedActionThisTurn
       ? repeatedCollectionQuestion(modelContent, currentSlots, customer?.name, userMessage, upcomingBooking) : null;
-    const codeOwnedReply = cancellationReply || exactProposalReply || narratedProposalGuardReply || (!proposedThisTurn && !confirmedActionThisTurn ? calendarReply : null) || (unverifiedActionReply
+    const useCalendarReply = !proposedThisTurn && !confirmedActionThisTurn && (calendarFallbackTriggered || emptyResponse) ? calendarReply : null;
+    const codeOwnedReply = cancellationReply || exactProposalReply || narratedProposalGuardReply || useCalendarReply || (unverifiedActionReply
       ? unverifiedActionReply
       : this.isUnverifiedBookingConfirmation(modelContent, userMessage, history, upcomingBooking)
       && !rescheduleAppliedThisTurn
-      ? 'I canÃ¢â‚¬â„¢t confirm a new booking from that message alone. No new appointment has been confirmed or paid for. I can check whether the requested date and time are available.'
+      ? "I can't confirm a new booking from that message alone. No new appointment has been confirmed or paid for. I can check whether the requested date and time are available."
       : null) || repeatedQuestionReply;
     let safeModelContent = codeOwnedReply || this.formatCustomerReply(modelContent, userMessage, history);
     let verifierBlocked = false;

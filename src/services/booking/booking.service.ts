@@ -1,8 +1,8 @@
-import prisma from '../../config/prisma';
 import dayjs from 'dayjs';
+import { DEFAULT_DURATION,SERVICE_DURATIONS } from '../../config/constants';
+import prisma from '../../config/prisma';
+import { bookingDateFacts,businessDay,nowInBusinessTimezone } from '../../utils/time';
 import { googleCalendarService } from '../calendar/calendar.service';
-import { SERVICE_DURATIONS, DEFAULT_DURATION } from '../../config/constants';
-import { businessDay, bookingDateFacts, nowInBusinessTimezone } from '../../utils/time';
 
 type OccupiedWindow = { start: dayjs.Dayjs; end: dayjs.Dayjs };
 

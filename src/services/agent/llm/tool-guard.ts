@@ -1,6 +1,6 @@
 import type OpenAI from 'openai';
-import { createChatCompletion, primaryProvider, type ChatProvider } from './provider';
 import { isProviderRateLimitError } from '../resilience.service';
+import { createChatCompletion,primaryProvider,type ChatProvider } from './provider';
 
 export function normalizeToolName(rawName: string): string {
   return String(rawName || '').split('<|')[0].trim();

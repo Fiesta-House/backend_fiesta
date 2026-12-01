@@ -1,7 +1,7 @@
 
 import prisma from '../../config/prisma';
-import { DAILY_TOKEN_CAP } from './resilience.service';
 import { notifyAdmin } from '../notifications/notification.service';
+import { DAILY_TOKEN_CAP } from './resilience.service';
 
 export async function touchCustomerMemory(
   customerId: string,

@@ -1,9 +1,9 @@
 import dayjs from 'dayjs';
-import prisma from '../../config/prisma';
 import { ADDON_CATALOG } from '../../config/constants';
+import prisma from '../../config/prisma';
 import { bookingAddonService } from '../booking/booking-addon.service';
 import { notifyAdmin } from '../notifications/notification.service';
-import { addonIncludedInEdition, addonQuantity, addonRecipient, isAdditionalAddonRequest, isAddonInquiry, isExplicitSelfMakeupAnswer, selectedAddons } from './addon-capture';
+import { addonIncludedInEdition,addonQuantity,addonRecipient,isAdditionalAddonRequest,isAddonInquiry,isExplicitSelfMakeupAnswer,selectedAddons } from './addon-capture';
 
 export function extractSessionNoteMetadata(note: string, type?: string, category?: string, priority?: string): {
   normalizedType: string;

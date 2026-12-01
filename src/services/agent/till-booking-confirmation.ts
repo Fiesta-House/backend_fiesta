@@ -1,22 +1,22 @@
 
 import prisma from '../../config/prisma';
-import { bookingService } from '../booking/booking.service';
 import { bookingStateService } from '../booking/booking-state.service';
+import { bookingService } from '../booking/booking.service';
 import { googleCalendarService } from '../calendar/calendar.service';
 import { invoiceService } from '../invoice/invoice.service';
 import { notifyAdmin } from '../notifications/notification.service';
 
-import { SERVICE_DURATIONS, DEFAULT_DURATION } from '../../config/constants';
+import { DEFAULT_DURATION,SERVICE_DURATIONS } from '../../config/constants';
 import { inBusinessTimezone } from '../../utils/time';
 
 import {
-  parseMpesaMessage,
-  isValidTillPayment,
-} from './till-payment';
-import {
-  getPackageForDeposit,
   getDepositForPackage,
-} from './booking-deposit';
+  getPackageForDeposit,
+} from './booking-tools';
+import {
+isValidTillPayment,
+parseMpesaMessage,
+} from './till-payment';
 
 
 export async function completeTillBooking(

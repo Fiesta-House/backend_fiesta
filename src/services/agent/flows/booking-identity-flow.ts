@@ -1,13 +1,13 @@
 import dayjs from 'dayjs';
-import prisma from '../../../config/prisma';
 import {
-  PACKAGE_NAMES_FOR_EXTRACTION,
-  SERVICE_DURATIONS,
-  DEFAULT_DURATION,
+DEFAULT_DURATION,
+PACKAGE_NAMES_FOR_EXTRACTION,
+SERVICE_DURATIONS,
 } from '../../../config/constants';
-import { bookingService } from '../../booking/booking.service';
+import prisma from '../../../config/prisma';
+import { inBusinessTimezone,nowInBusinessTimezone } from '../../../utils/time';
 import { bookingDraftService } from '../../booking/booking-draft.service';
-import { nowInBusinessTimezone, inBusinessTimezone } from '../../../utils/time';
+import { bookingService } from '../../booking/booking.service';
 import { isBookingForSomeoneElseRequest } from '../replies';
 
 function isAvailableSlotList(result: string[] | { status: string; reason: string }): result is string[] {

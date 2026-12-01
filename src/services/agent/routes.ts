@@ -1,36 +1,33 @@
 import prisma from '../../config/prisma';
-import { CHAT_MODEL } from './llm/provider';
-import {
-  circuitBreaker,
-  DAILY_TOKEN_CAP,
-  FALLBACK_MESSAGE,
-  PROVIDER_OUTAGE_MESSAGE,
-  isProviderRateLimitError,
-  classifyProviderRateLimit,
-  shouldNotifyOutage,
-} from './resilience.service';
-import { PAYMENT_PROMPT_UNRECORDED, PAYMENT_PROMPT_UNRECORDED_REPLY, BUDGET_HANDOFF_REPLY } from './constants';
-import { resolveVerifiedFact } from './verified-facts';
-import { InvalidDateError, INVALID_DATE_REPLY } from './extraction';
-import { addonInquiryReply, addonRecipient, addonSelectionClarification, isAddonListRequest } from './addon-capture';
-import { ADDON_NOTED_PREFIX, ADDON_BALANCE_REPLY, ADDON_UNCHANGED_REPLY } from './constants';
-import { isCustomerNameQuestion, needsUnchangedReassurance, editionInText } from './reply-voice';
 import { isMissingColumnError } from '../../config/schema-readiness';
-import { DEFERRAL_REPLY, buildBookingPolicyReply, buildHairWigClarificationReply, buildOpeningHoursReply, buildPersonalOutfitReply, buildWalkInReply, isHairWigClarificationRequest, isStandaloneLashesQuestion, isPersonalOutfitQuestion, legacyPackageReply, buildAboutBusinessReply } from './replies';
-import { alternativeDates, extractStatedSlots, EARLY_SLOT_STEP } from './slot-memory';
-import { CARRY_OVER_PREFIX, STEP_QUESTIONS, alternativeDatesReply } from './booking-progress';
 import { bookingStateService } from '../booking/booking-state.service';
+import { addonInquiryReply,addonRecipient,addonSelectionClarification,isAddonListRequest } from './addon-capture';
+import { isConfirmedSessionFollowUp } from './appointment-replies';
+import { CARRY_OVER_PREFIX,STEP_QUESTIONS,alternativeDatesReply } from './booking-progress';
+import { catalogLinkFollowUp } from './catalog-policy';
+import { ADDON_BALANCE_REPLY,ADDON_NOTED_PREFIX,ADDON_UNCHANGED_REPLY,BUDGET_HANDOFF_REPLY,OFFICIAL_WEBSITE_URLS,PAYMENT_PROMPT_UNRECORDED,PAYMENT_PROMPT_UNRECORDED_REPLY } from './constants';
+import { isBookingPolicyQuestion,isDeferral,isOpeningHoursQuestion,isPlainGreeting,isWalkInQuestion } from './conversation-flow.matcher';
+import { emojiReplyType,isOnlyEmojis,stripAssistantEmojis } from './emoji-policy';
+import { INVALID_DATE_REPLY,InvalidDateError } from './extraction';
+import { CHAT_MODEL } from './llm/provider';
+import { getPackageChangeReply,getPackageSwitchAnswerReply,isPackageChangeRequest,isPackageSwitchAnswer } from './package-replies';
+import { classifyPaymentMessage } from './payment-recovery';
+import { buildExpressDeliveryFeeReply,isExpressDeliveryFeeRequest } from './photo-delivery-replies';
+import { DEFERRAL_REPLY,buildAboutBusinessReply,buildBookingPolicyReply,buildHairWigClarificationReply,buildOpeningHoursReply,buildPersonalOutfitReply,buildWalkInReply,isHairWigClarificationRequest,isPersonalOutfitQuestion,isStandaloneLashesQuestion,legacyPackageReply } from './replies';
+import { editionInText,isCustomerNameQuestion,needsUnchangedReassurance } from './reply-voice';
+import {
+DAILY_TOKEN_CAP,
+PROVIDER_OUTAGE_MESSAGE,
+circuitBreaker,
+classifyProviderRateLimit,
+isProviderRateLimitError,
+shouldNotifyOutage
+} from './resilience.service';
+import { EARLY_SLOT_STEP,alternativeDates,extractStatedSlots } from './slot-memory';
+import { resolveVerifiedFact } from './verified-facts';
 
 const CARRY_OVER_CONTINUE = /^(?:yes+|yeah|yep|sure|ok(?:ay)?|continue|same|that one|yes,? (?:please|continue|let'?s continue)|let'?s continue|please continue|continue with (?:that|it))[.! ]*$/i;
 const CARRY_OVER_CHANGE = /^(?:no|nope|no,? (?:a |something )?different(?: one)?|(?:a |something )?different(?: one)?|another one|change it|choose (?:a )?different(?: one)?)[.! ]*$/i;
-import { buildExpressDeliveryFeeReply, isExpressDeliveryFeeRequest } from './photo-delivery-replies';
-import { classifyPaymentMessage } from './payment-recovery';
-import { catalogLinkFollowUp } from './catalog-policy';
-import { OFFICIAL_WEBSITE_URLS } from './constants';
-import { isBookingPolicyQuestion, isDeferral, isOpeningHoursQuestion, isPlainGreeting, isWalkInQuestion } from './conversation-flow.matcher';
-import { isConfirmedSessionFollowUp } from './appointment-replies';
-import { emojiReplyType, isOnlyEmojis, stripAssistantEmojis } from './emoji-policy';
-import { getPackageChangeReply, getPackageSwitchAnswerReply, isPackageChangeRequest, isPackageSwitchAnswer } from './package-replies';
 
 export type RouteOutcome = {
   success?: boolean;
@@ -54,7 +51,7 @@ export type MessageRoute = {
 
 
 
-function isAddonAdviceRequest(
+export function isAddonAdviceRequest(
   userMessage: string,
   history: { role: 'user' | 'assistant'; content: string }[]
 ): boolean {
@@ -106,6 +103,14 @@ export function createMessageRoutes(
 ): MessageRoute[] {
   history = stripAssistantEmojis(history);
   let scopeBoundaryReply: string | null = null;
+  let lastAddonMutation: {
+    choices: any[];
+    saved: string[];
+    existing: string[];
+    failed: string[];
+    included: string[];
+    edition: string;
+  } | undefined;
   let informationalFlowResolved = false;
   let informationalFlow: any;
   const getInformationalFlow = () => {
@@ -627,18 +632,13 @@ export function createMessageRoutes(
         if (saved.length || existing.length || included.length) {
           await bookingStateService.markAddonsDecided(customerId);
         }
-        (this as any).__lastAddonMutation = { choices, saved, existing, failed, included, edition };
+        lastAddonMutation = { choices, saved, existing, failed, included, edition };
       },
       handle: async () => {
         const clarification = addonSelectionClarification(userMessage, history);
         if (clarification) return clarification;
-        let state = (this as any).__lastAddonMutation;
-        if (!state) {
-          const route = (this as any)._currentSelectedAddonMutate;
-          if (route) await route();
-          state = (this as any).__lastAddonMutation;
-        }
-        (this as any).__lastAddonMutation = undefined;
+        const state = lastAddonMutation;
+        lastAddonMutation = undefined;
         if (!state) return null;
         const { choices, saved, existing, failed, included, edition } = state;
         const includedLine = included.length

@@ -1,12 +1,13 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { isMissingColumnError } from '../../config/schema-readiness';
-import { emojiReplyType, stripAssistantEmojis, type EmojiReplyType } from './emoji-policy';
-import { InvalidDateError, INVALID_DATE_REPLY, resolveCalendarDate } from './extraction';
+import { bookingStateService } from '../booking/booking-state.service';
+import { emojiReplyType,stripAssistantEmojis,type EmojiReplyType } from './emoji-policy';
+import { INVALID_DATE_REPLY,InvalidDateError,resolveCalendarDate } from './extraction';
 import { normalizeQuotes } from './regex';
 import { isCustomerNameQuestion } from './reply-voice';
-import { circuitBreaker, FALLBACK_MESSAGE, shouldNotifyOutage } from './resilience.service';
+import { circuitBreaker,FALLBACK_MESSAGE,shouldNotifyOutage } from './resilience.service';
 import { completeTillBooking } from './till-booking-confirmation';
 import { PAYMENT_MESSAGE_ROUTES } from './till-payment';
-import { bookingStateService } from '../booking/booking-state.service';
 
 export type ReplyContext = {
   customerId: string;
@@ -28,11 +29,33 @@ export type ReplyOutcome = {
   circuitBreakerReason?: string;
 };
 
+export const turnContextStorage = new AsyncLocalStorage<ReplyContext>();
+
+const customerTurnQueues = new Map<string, Promise<unknown>>();
+
+async function withCustomerLock<T>(customerId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = customerTurnQueues.get(customerId) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => current, () => current);
+  customerTurnQueues.set(customerId, tail);
+  await previous.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (customerTurnQueues.get(customerId) === tail) {
+      customerTurnQueues.delete(customerId);
+    }
+  }
+}
+
 /**
  * Handles an incoming message from a customer, with conversation history.
- * Wraps runAgent with a circuit breaker, per-customer daily token budget,
- * best-effort frustration detection, and AI job metrics. Never throws -
- * always resolves to a string that's safe to send to the customer.
+ * Serializes concurrent turns per customerId, isolates per-turn context via
+ * AsyncLocalStorage, and never throws - always resolves to a safe string.
  */
 export async function handleMessageFlow(
   this: any,
@@ -49,7 +72,9 @@ export async function handleMessageFlow(
   const startedAt = Date.now();
   const ctx: ReplyContext = { customerId, userMessage, platform, startedAt };
   ctx.introduceAssistant = false;
-  this.activeTurnContext = ctx;
+
+  return withCustomerLock(customerId, () =>
+    turnContextStorage.run(ctx, async () => {
 
   if (String(process.env.AI_AUTOMATION_ENABLED || 'true').trim().toLowerCase() === 'false') {
     ctx.strategyUsed = 'automationDisabled';
@@ -216,7 +241,8 @@ export async function handleMessageFlow(
     !this.shouldUseInvoiceRequestReply(userMessage, history) &&
     !isCustomerNameQuestion(userMessage) &&
     !this.shouldUseBookingProcessReply(userMessage) &&
-    !this.shouldUsePreviousAddonReply(userMessage, history)
+    !this.shouldUsePreviousAddonReply(userMessage, history) &&
+    !(this.isExplicitConfirmation(userMessage) && this.previousMessageRequestsConfirmation(history))
   ) {
     try {
       const slotReply = await this.rememberBookingSlots(customerId, userMessage, history);
@@ -288,10 +314,12 @@ export async function handleMessageFlow(
     return this.respond(ctx, result.reply, result.outcome);
   }
 
-  ctx.strategyUsed = 'noMatchingRoute';
-  return this.respond(ctx, FALLBACK_MESSAGE, {
-    success: false,
-    isFallback: true,
-    failureReason: 'no_matching_route',
-  });
+      ctx.strategyUsed = 'noMatchingRoute';
+      return this.respond(ctx, FALLBACK_MESSAGE, {
+        success: false,
+        isFallback: true,
+        failureReason: 'no_matching_route',
+      });
+    })
+  );
 }

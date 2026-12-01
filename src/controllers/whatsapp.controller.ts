@@ -293,15 +293,22 @@ const aiReply = await agentService.handleMessage(
 
       // She wrote again while this reply was being prepared: the next turn answers all her messages together.
       // Payment, booking-change and invoice replies are always sent, because their action has already happened.
-      const newerInbound = await retryOnPrismaDisconnect(prisma, () => prisma.message.findFirst({
+      let newerInbound: { id: string } | null = null;
+      try {
+      newerInbound = await retryOnPrismaDisconnect(prisma, () => prisma.message.findFirst({
         where: { customerId, platform: 'whatsapp', direction: 'inbound', handledBy: { not: 'system' }, createdAt: { gt: pendingInbound[pendingInbound.length - 1].createdAt } },
         select: { id: true },
       }));
+      } catch (lookupError: any) {
+        // Fail open: a failed freshness check must never block a reply that is already written.
+        console.warn(`[WHATSAPP_TURN] Newer-message check failed (${lookupError?.code || 'unknown'}); sending the reply.`);
+      }
       if (newerInbound && !/m-?pesa|prompt|deposit|confirmed|cancel|reschedul|invoice|receipt/i.test(aiReply)) {
         console.log(`[WHATSAPP_TURN] Reply superseded by a newer message for ${customerId}; answering the batch in the next turn.`);
         return;
       }
 
+      try {
       await prisma.message.create({
         data: { content: aiReply, platform: 'whatsapp', direction: 'outbound', customerId, handledBy: 'ai' }
       });
@@ -310,6 +317,9 @@ const aiReply = await agentService.handleMessage(
         where: { id: { in: pendingInbound.map(message => message.id) }, handledBy: 'pending' },
         data: { handledBy: 'ai' }
       });
+      } catch (persistError: any) {
+        console.warn(`[WHATSAPP_TURN] Could not save the outbound reply (${persistError?.code || 'unknown'}); sending it anyway.`);
+      }
 
       await whatsappService.sendMessage(customerId, aiReply);
     } catch (error: any) {

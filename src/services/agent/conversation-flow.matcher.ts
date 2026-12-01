@@ -1,7 +1,7 @@
 import { PACKAGE_NAMES_FOR_EXTRACTION } from '../../config/constants';
-import { EDITION_CATALOG_HEADER, EDITION_TERM_PATTERN } from './constants';
+import { EDITION_CATALOG_HEADER,EDITION_TERM_PATTERN } from './constants';
 import { stripAssistantEmojis } from './emoji-policy';
-import { RESCHEDULE_KEYWORD_PATTERN, normalizeQuotes } from './regex';
+import { RESCHEDULE_KEYWORD_PATTERN,normalizeQuotes } from './regex';
 
 export function rescheduleTargetText(message: string): string {
   const clauses = message.split(/\.{2,}|[;\n,]|\b(?:because|but)\b/i)
@@ -212,5 +212,26 @@ export class ConversationFlowMatcher {
 
   isPortfolioRequest(message: string): boolean {
     return /(portfolio|gallery|recent\s+shoots|sample\s+photos|see\s+your\s+work)/.test(message.toLowerCase());
+  }
+}
+
+export type InformationalFlow =
+  | 'business_introduction'
+  | 'weekday'
+  | 'website'
+  | 'contact_details'
+  | 'portfolio'
+  | null;
+
+export class ConversationFlowHandler {
+  constructor(private readonly matcher: ConversationFlowMatcher) {}
+
+  resolveInformationalFlow(message: string, _history: ConversationMessage[]): InformationalFlow {
+    if (this.matcher.isBusinessIntroductionRequest(message)) return 'business_introduction';
+    if (this.matcher.isWeekdayRequest(message)) return 'weekday';
+    if (this.matcher.isWebsiteRequest(message)) return 'website';
+    if (this.matcher.isContactDetailsRequest(message)) return 'contact_details';
+    if (this.matcher.isPortfolioRequest(message)) return 'portfolio';
+    return null;
   }
 }
