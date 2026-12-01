@@ -1,8 +1,8 @@
-import { ADDON_CATALOG, type AddonCatalogItem } from '../../config/constants';
-import { ADDON_MAKEUP_CLARIFICATION, ADDON_MULTI_CLARIFICATION, ADDON_QUOTED_PRICE_LABEL } from './constants';
-import { normalizeQuotes } from './regex';
-import { resolveCalendarDate } from './extraction';
+import { ADDON_CATALOG,type AddonCatalogItem } from '../../config/constants';
+import { ADDON_MAKEUP_CLARIFICATION,ADDON_MULTI_CLARIFICATION,ADDON_QUOTED_PRICE_LABEL } from './constants';
 import { stripAssistantEmojis } from './emoji-policy';
+import { resolveCalendarDate } from './extraction';
+import { normalizeQuotes } from './regex';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 

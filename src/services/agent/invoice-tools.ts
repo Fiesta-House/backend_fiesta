@@ -1,8 +1,8 @@
 import prisma from '../../config/prisma';
+import { nowInBusinessTimezone } from '../../utils/time';
 import { bookingAddonService } from '../booking/booking-addon.service';
 import { invoiceService } from '../invoice/invoice.service';
 import { whatsappService } from '../messaging/whatsapp.service';
-import { nowInBusinessTimezone } from '../../utils/time';
 import { stripAssistantEmojis } from './emoji-policy';
 
 type HistoryMessage = { role: 'user' | 'assistant'; content: string };

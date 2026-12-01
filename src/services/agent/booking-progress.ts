@@ -1,11 +1,11 @@
+import { ADDON_CATALOG,PACKAGE_NAMES_FOR_EXTRACTION,SERVICE_DURATIONS } from '../../config/constants';
 import prisma from '../../config/prisma';
-import { ADDON_CATALOG, PACKAGE_NAMES_FOR_EXTRACTION, SERVICE_DURATIONS } from '../../config/constants';
-import { bookingService } from '../booking/booking.service';
+import { bookingDateFacts,formatCustomerDate,nowInBusinessTimezone } from '../../utils/time';
 import { bookingStateService } from '../booking/booking-state.service';
-import { bookingDateFacts, formatCustomerDate, nowInBusinessTimezone } from '../../utils/time';
-import { EARLY_SLOT_STEP, alternativeDates, carriedOverStale, closedDateReply, earlySlotsExpired, extractStatedSlots, isUsableName } from './slot-memory';
-import { buildBookingProposalConfirmation, formatCustomerTime } from './replies';
+import { bookingService } from '../booking/booking.service';
+import { buildBookingProposalConfirmation,formatCustomerTime } from './replies';
 import { editionInText } from './reply-voice';
+import { EARLY_SLOT_STEP,alternativeDates,carriedOverStale,closedDateReply,earlySlotsExpired,extractStatedSlots,isUsableName } from './slot-memory';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 export type BookingStep = 'need_package' | 'need_date' | 'need_time' | 'need_name' | 'need_addon_decision' | 'ready_to_propose';

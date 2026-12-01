@@ -1,42 +1,42 @@
-import prisma from '../../../config/prisma';
 import {
-  ADDON_CATALOG,
-  PACKAGE_NAMES_FOR_EXTRACTION,
-  type AddonCatalogItem,
+ADDON_CATALOG,
+PACKAGE_NAMES_FOR_EXTRACTION,
+type AddonCatalogItem,
 } from '../../../config/constants';
+import prisma from '../../../config/prisma';
 import { inBusinessTimezone } from '../../../utils/time';
 import { addonDetail } from '../addon-capture';
 import {
-  ADDON_BALANCE_REPLY,
-  ADDON_LINK_REPLY,
-  ADDON_NOTED_PREFIX,
-  ADDON_QUOTED_PRICE_LABEL,
-  ADDON_UNCHANGED_REPLY,
-  EDITION_LINK_REPLY,
-  OFFICIAL_WEBSITE_URLS,
-} from '../constants';
-import { addonPickQuestion, nextStep, STEP_QUESTIONS } from '../booking-progress';
-import { explicitCatalogListRequest, type CatalogKind } from '../catalog-policy';
-import { resolveCalendarDate } from '../extraction';
-import { normalizeQuotes } from '../regex';
-import { EARLY_SLOT_STEP, earlySlotsExpired } from '../slot-memory';
-import { isFamilyPhotoCountQuestion } from '../verified-facts';
+shouldUseUpcomingAppointmentDetailsReply,
+} from '../appointment-replies';
+import { addonPickQuestion,nextStep,STEP_QUESTIONS } from '../booking-progress';
 import {
-  getDepositForPackage,
-  getPackageForDeposit,
+getDepositForPackage,
+getPackageForDeposit,
 } from '../booking-tools';
+import { explicitCatalogListRequest,type CatalogKind } from '../catalog-policy';
 import {
-  getPackageCatalogReply,
-} from '../package-replies';
+ADDON_BALANCE_REPLY,
+ADDON_LINK_REPLY,
+ADDON_NOTED_PREFIX,
+ADDON_QUOTED_PRICE_LABEL,
+ADDON_UNCHANGED_REPLY,
+EDITION_LINK_REPLY,
+OFFICIAL_WEBSITE_URLS,
+} from '../constants';
+import { resolveCalendarDate } from '../extraction';
 import {
-  shouldUseInvoiceRequestReply,
+shouldUseInvoiceRequestReply,
 } from '../invoice-tools';
 import {
-  shouldUseUpcomingAppointmentDetailsReply,
-} from '../appointment-replies';
+getPackageCatalogReply,
+} from '../package-replies';
+import { normalizeQuotes } from '../regex';
+import { EARLY_SLOT_STEP,earlySlotsExpired } from '../slot-memory';
+import { isFamilyPhotoCountQuestion } from '../verified-facts';
 import {
-  messageContainsExplicitDateSignal,
-  messageContainsExplicitTimeSignal,
+messageContainsExplicitDateSignal,
+messageContainsExplicitTimeSignal,
 } from './intent-datetime';
 
 export function isUnverifiedBookingConfirmation(

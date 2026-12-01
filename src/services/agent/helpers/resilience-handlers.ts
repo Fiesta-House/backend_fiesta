@@ -4,27 +4,28 @@ import {
   safeSchemaDetails,
   SCHEMA_MAINTENANCE_REPLY,
 } from '../../../config/schema-readiness';
-import { DAILY_TOKEN_CAP } from '../resilience.service';
-import { parseMpesaMessage, isValidTillPayment } from '../till-payment';
-import { notifyAdmin } from '../../notifications/notification.service';
-import { escalate } from '../usage-and-memory';
 import {
   bookingDateFacts,
   nowInBusinessTimezone,
 } from '../../../utils/time';
+import { notifyAdmin } from '../../notifications/notification.service';
+import { carryOverQuestion, welcomePrefix } from '../booking-progress';
+import { isDeferral, isPlainGreeting } from '../conversation-flow.matcher';
+import { previousMessageRequestsConfirmation } from '../replies';
+import { DAILY_TOKEN_CAP } from '../resilience.service';
 import {
   carriedOverStale,
-  extractStatedSlots,
-  rememberBookingSlots as storeEarlySlots,
   closedDateReply,
-  sameDayClosedReply,
   EARLY_SLOT_STEP,
+  extractStatedSlots,
+  sameDayClosedReply,
+  rememberBookingSlots as storeEarlySlots,
 } from '../slot-memory';
-import { carryOverQuestion, welcomePrefix } from '../booking-progress';
-import { isPlainGreeting, isDeferral } from '../conversation-flow.matcher';
-import { previousMessageRequestsConfirmation } from '../replies';
+import { isValidTillPayment, parseMpesaMessage } from '../till-payment';
+import { escalate } from '../usage-and-memory';
 
 export async function handleSchemaMismatch(
+  this: any,
   customerId: string,
   userMessage: string,
   platform: string,
@@ -34,7 +35,8 @@ export async function handleSchemaMismatch(
   const details = safeSchemaDetails(error);
   console.error('[AGENT_FLOW] SCHEMA_OUT_OF_DATE: booking automation requires an operator-reviewed migration.', JSON.stringify(details));
   if (shouldAlertSchemaMismatch()) {
-    await escalate(customerId, 'error', JSON.stringify({
+    const escalateFn = this?.escalate ? this.escalate.bind(this) : escalate;
+    await escalateFn(customerId, 'error', JSON.stringify({
       event: 'database_schema_out_of_date', ...details, platform,
       customerMessage: userMessage.slice(0, 1000), requiresOperatorAction: true,
       note: 'Stop live automated testing. Review any booking/payment side effects before retrying. Verify target and backup, then apply only approved SQL; do not run prisma db push.',
@@ -100,7 +102,7 @@ export async function captureMpesaMessage(
       error
     );
 
-    return 'waiting';
+    return 'not_waiting';
   }
 }
 

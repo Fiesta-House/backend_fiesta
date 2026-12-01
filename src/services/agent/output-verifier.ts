@@ -1,10 +1,10 @@
 
+import { ADDON_CATALOG,PACKAGE_NAMES_FOR_EXTRACTION } from '../../config/constants';
 import { bookingDateFacts } from '../../utils/time';
+import { ADDON_LINK_REPLY,EDITION_LINK_REPLY } from './constants';
+import { applyEmojiPolicy,type EmojiContext } from './emoji-policy';
 import { resolveCalendarDate } from './extraction';
-import { ADDON_CATALOG, PACKAGE_NAMES_FOR_EXTRACTION } from '../../config/constants';
-import { ADDON_LINK_REPLY, EDITION_LINK_REPLY } from './constants';
 import { normalizeQuotes } from './regex';
-import { applyEmojiPolicy, type EmojiContext } from './emoji-policy';
 
 export const VERIFIER_FALLBACK = "I'd rather not guess on that, so I've passed your question to the studio team to confirm. You can also reach them on 0720 111928.";
 export const VERIFIER_ESCALATION_COOLDOWN_MS = 10 * 60_000;

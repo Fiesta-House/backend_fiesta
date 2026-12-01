@@ -1,17 +1,17 @@
 import prisma from '../../../config/prisma';
 import {
-  bookingDateFacts,
-  formatCustomerDate,
-  nowInBusinessTimezone,
+bookingDateFacts,
+formatCustomerDate,
+nowInBusinessTimezone,
 } from '../../../utils/time';
-import {
-  buildBusinessIntroductionReply,
-  buildAboutBusinessReply,
-} from '../replies';
 import { isBusinessIdentityQuestion } from '../conversation-flow.matcher';
+import { handlePaymentRecovery } from '../payment-recovery';
+import {
+buildAboutBusinessReply,
+buildBusinessIntroductionReply,
+} from '../replies';
 import { editionInText } from '../reply-voice';
 import { earlySlotsExpired } from '../slot-memory';
-import { handlePaymentRecovery } from '../payment-recovery';
 
 export function isAskingIfHuman(message: string): boolean {
   const text = message.toLowerCase().replace(/[’`]/g, "'");

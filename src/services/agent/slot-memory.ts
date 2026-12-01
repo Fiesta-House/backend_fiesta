@@ -1,9 +1,9 @@
+import { BOOKING_SLOT_RETENTION_MS,PACKAGE_NAMES_FOR_EXTRACTION,SERVICE_DURATIONS } from '../../config/constants';
 import prisma from '../../config/prisma';
-import { BOOKING_SLOT_RETENTION_MS, PACKAGE_NAMES_FOR_EXTRACTION, SERVICE_DURATIONS } from '../../config/constants';
-import { resolveCalendarDate, INVALID_DATE_REPLY } from './extraction';
-import { bookingDateFacts, formatCustomerDate, nowInBusinessTimezone } from '../../utils/time';
-import { isEditionRestatement, selectedEdition } from './conversation-flow.matcher';
+import { bookingDateFacts,formatCustomerDate,nowInBusinessTimezone } from '../../utils/time';
+import { isEditionRestatement,selectedEdition } from './conversation-flow.matcher';
 import { stripAssistantEmojis } from './emoji-policy';
+import { INVALID_DATE_REPLY,resolveCalendarDate } from './extraction';
 
 export function closedDateReply(facts: { date: string; isMonday: boolean; isPast: boolean }): string {
   const day = formatCustomerDate(facts.date);

@@ -1,4 +1,4 @@
-import { ADDON_CATALOG, BOOKING_SLOT_RETENTION_MS } from '../../config/constants';
+import { ADDON_CATALOG,BOOKING_SLOT_RETENTION_MS } from '../../config/constants';
 import prisma from '../../config/prisma';
 
 function parseQuantity(note: string, fallback = 1): number {

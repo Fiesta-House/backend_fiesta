@@ -1,268 +1,209 @@
 import { runAgent as executeAgentRun } from './agent-runner';
-import { handleMessageFlow, type ReplyContext, type ReplyOutcome } from './handle-message';
 import {
-  isUnverifiedBookingConfirmation as checkUnverifiedBookingConfirmation,
-  shouldClarifyMixedIntent as checkMixedIntentClarification,
-  shouldClarifyNewAddon as checkClarifyNewAddon,
-  isDecliningOptionalAddons as checkDecliningOptionalAddons,
-  shouldExposeTools as checkShouldExposeTools,
-  shouldUsePreviousAddonReply as checkPreviousAddonReply,
-  getPreviousAddonReply as buildPreviousAddonReply,
-  getAddonSelectionReply as buildAddonSelectionReply,
-  getStudioPolicyReply as resolveStudioPolicyReply,
-  getOutOfScopeReply as resolveOutOfScopeReply,
-  isClearlyUnrelatedRequest as checkClearlyUnrelatedRequest,
-  getScopeBoundaryReply as resolveScopeBoundaryReply,
-  shouldClarifyAmbiguousDeposit as checkClarifyAmbiguousDeposit,
-  getAmbiguousDepositReply as buildAmbiguousDepositReply,
-  getCatalogDisplayReply as buildCatalogDisplayReply,
-  getCatalogBookingQuestion as buildCatalogBookingQuestion,
-} from './helpers/scope-and-catalog';
-import { getSystemPrompt, getPackagePricingLine, getAddonPricingLine, type SystemPromptOptions } from './prompt/system-prompt';
-import {
-  isAskingIfHuman,
-  isTimeOfDayGreeting,
-  isCasualGreeting,
-  openingGreeting,
-  getGreetingReply,
-  getBusinessIntroductionReply,
-  isDraftSlotPast,
-} from './flows/greeting-flow';
-import {
-  isBookingIdentityCorrection,
-  getRequestedBookingFromHistory,
-  getBookingIdentityCorrectionReply,
-  shouldClarifyBookingForSomeoneElse,
-  extractStandaloneFullName,
-  shouldCaptureRecipientName,
   captureRecipientName,
+  extractStandaloneFullName,
+  getBookingIdentityCorrectionReply,
+  getRequestedBookingFromHistory,
+  isBookingIdentityCorrection,
+  shouldCaptureRecipientName,
+  shouldClarifyBookingForSomeoneElse,
 } from './flows/booking-identity-flow';
 import {
+  clearStaleCancellationDraftBeforeRouting,
+  hasCancellationBookingSelector,
+  hasPendingCancellationProposal,
+  hasPendingCancellationSelection,
   isCancellationConfirmation,
   isCancellationDecline,
-  hasPendingCancellationProposal,
   isCancellationProposalExpired,
-  clearStaleCancellationDraftBeforeRouting,
-  hasPendingCancellationSelection,
-  hasCancellationBookingSelector,
+  proposeCancellation,
   shouldUseCancellationRequest,
   withdrawUnpaidBookingRequest,
-  proposeCancellation,
 } from './flows/cancellation-flow';
 import {
-  shouldUseRescheduleRequestReply,
-  shouldUseRescheduleWithdrawalReply,
-  withdrawPendingReschedule,
-  isRescheduleWithin72Hours,
-  getReschedulePolicyMessage,
-  shouldConfirmRescheduleWithdrawal,
-  rememberRescheduleContext,
-  isActiveRescheduleDraft,
-  getRescheduleTimeReply,
-  getRescheduleSelectionReply,
-  getInitialRescheduleReply,
-} from './flows/reschedule-flow';
-import {
-  isExplicitConfirmation,
-  previousMessageRequestsConfirmation,
-  isPostActionAcknowledgement,
-  isPaymentConfirmation,
   getDepositAmountFromProposalHistory,
-  tryImmediateConfirmation,
+  isExplicitConfirmation,
+  isPaymentConfirmation,
+  isPostActionAcknowledgement,
+  tryImmediateConfirmation
 } from './flows/confirmation-flow';
 import {
-  messageContainsExplicitDateTimeSignal,
-  messageContainsExplicitDateSignal,
-  messageContainsExplicitTimeSignal,
-  hasRescheduleDateTimeSignal,
-  getContextualBookingWeekdayDate,
+  getGreetingReply,
+  isAskingIfHuman,
+  isDraftSlotPast,
+  isTimeOfDayGreeting,
+  openingGreeting
+} from './flows/greeting-flow';
+import {
+  getInitialRescheduleReply,
+  getReschedulePolicyMessage,
+  getRescheduleSelectionReply,
+  getRescheduleTimeReply,
+  isActiveRescheduleDraft,
+  isRescheduleWithin72Hours,
+  rememberRescheduleContext
+} from './flows/reschedule-flow';
+import { handleMessageFlow, turnContextStorage, type ReplyContext, type ReplyOutcome } from './handle-message';
+import {
   getAuthoritativeRequestedDate,
+  getContextualBookingWeekdayDate,
+  getUnverifiedActionReply,
   getWeekdayReply,
+  hasRescheduleDateTimeSignal,
   inferIntent,
   inferOutcome,
-  getUnverifiedActionReply,
+  messageContainsExplicitDateSignal,
+  messageContainsExplicitDateTimeSignal,
+  messageContainsExplicitTimeSignal,
 } from './helpers/intent-datetime';
 import {
-  handleSchemaMismatch,
   captureMpesaMessage,
   escalateQuotaHandoff,
-  notifyRescheduleAdmin,
-  isLapsedCarryOver,
   getCarryOverConfirmation,
+  handleSchemaMismatch,
+  isLapsedCarryOver,
+  notifyRescheduleAdmin,
   rememberBookingSlots,
 } from './helpers/resilience-handlers';
+import {
+  getAddonSelectionReply as buildAddonSelectionReply,
+  getAmbiguousDepositReply as buildAmbiguousDepositReply,
+  getCatalogBookingQuestion as buildCatalogBookingQuestion,
+  getCatalogDisplayReply as buildCatalogDisplayReply,
+  getPreviousAddonReply as buildPreviousAddonReply,
+  shouldClarifyAmbiguousDeposit as checkClarifyAmbiguousDeposit,
+  shouldClarifyNewAddon as checkClarifyNewAddon,
+  isClearlyUnrelatedRequest as checkClearlyUnrelatedRequest,
+  isDecliningOptionalAddons as checkDecliningOptionalAddons,
+  shouldClarifyMixedIntent as checkMixedIntentClarification,
+  shouldUsePreviousAddonReply as checkPreviousAddonReply,
+  shouldExposeTools as checkShouldExposeTools,
+  isUnverifiedBookingConfirmation as checkUnverifiedBookingConfirmation,
+  getOutOfScopeReply as resolveOutOfScopeReply,
+  getScopeBoundaryReply as resolveScopeBoundaryReply,
+  getStudioPolicyReply as resolveStudioPolicyReply,
+} from './helpers/scope-and-catalog';
+import { getAddonPricingLine, getPackagePricingLine, getSystemPrompt, type SystemPromptOptions } from './prompt/system-prompt';
 
 import OpenAI from 'openai';
-import { CHAT_MODEL, createChatCompletion, type ChatProvider } from './llm/provider';
-export { createChatCompletion, getGroqCooldownUntil,getGroqRateLimitSnapshots } from './llm/provider';
+import { type AddonCatalogItem } from '../../config/constants';
+import prisma from '../../config/prisma';
+import { createSchemaAlertLimiter } from '../../config/schema-readiness';
+import { formatCustomerReply } from '../messaging/customer-reply.templates';
+import { addonQuantity, selectedAddons } from './addon-capture';
 import {
-  createCompletionWithToolNameGuard as guardToolCompletion,
-  isToolCallWithoutToolsError as isNoToolsCallError,
-  isToolNameValidationError as isMalformedToolNameError,
-  normalizeToolName as normalizeGuardedToolName,
-} from './llm/tool-guard';
-import { addUsage, BookingExtractor, findExplicitDate, findExplicitDayOfMonth, InvalidDateError, INVALID_DATE_REPLY, resolveCalendarDate, usageFromCompletion, type TokenUsage } from './extraction';
-export { BookingExtractor } from './extraction';
+  getBookingStatusReply as buildBookingStatusReply,
+  getConfirmedSessionFollowUpReply as buildConfirmedSessionFollowUpReply,
+  getLastAppointmentDetailsReply as buildLastAppointmentDetailsReply,
+  getPastAppointmentsListReply as buildPastAppointmentsListReply,
+  getPastAppointmentReply as buildPastAppointmentReply,
+  getUpcomingAppointmentDetailsReply as buildUpcomingAppointmentDetailsReply,
+  getUpcomingAppointmentTimeReply as buildUpcomingAppointmentTimeReply,
+  formatBookingDuration as formatAppointmentDuration,
+  shouldUseBookingStatusReply as matchesBookingStatusRequest,
+  shouldUseLastAppointmentDetailsReply as matchesLastAppointmentDetailsRequest,
+  isPastAppointmentFollowUp as matchesPastAppointmentFollowUp,
+  shouldUsePastAppointmentsListReply as matchesPastAppointmentsListRequest,
+  shouldUsePastAppointmentReply as matchesPastAppointmentRequest,
+  shouldUseUpcomingAppointmentDetailsReply as matchesUpcomingAppointmentDetailsRequest,
+  shouldUseUpcomingAppointmentTimeReply as matchesUpcomingAppointmentTimeRequest,
+  wasUpcomingAppointmentDetailsJustProvided as wasAppointmentDetailsJustProvided,
+} from './appointment-replies';
+import { bookingProgressReply } from './booking-progress';
 import {
-  CANCELLATION_PROPOSAL_TTL_MS,
-  MAX_AGENT_COMPLETION_TOKENS,
-  MAX_HISTORY_MESSAGES,
-  MAX_RAG_CONTEXT_CHUNKS,
+  executeCancelBookingTool as cancelBookingTool,
+  executeConfirmBookingTool as confirmBookingTool,
+  executeConfirmCancellationTool as confirmCancellationTool,
+  executeConfirmRescheduleTool as confirmRescheduleTool,
+  getPackageForDeposit as findPackageForDeposit,
+  getCancellationCompletionReply as formatCancellationCompletionReply,
+  executeProposeBookingTool as proposeBookingTool,
+  executeProposeRescheduleTool as proposeRescheduleTool,
+  getDepositForPackage as validateDeposit,
+} from './booking-tools';
+import { claimCatalogLink, type CatalogKind } from './catalog-policy';
+import {
+  EDITION_LINK_REPLY,
   OFFICIAL_WEBSITE_URLS,
   PACKAGE_PRICING_FALLBACK,
-  PAYMENT_CONFIRMATION_REQUIRED_REPLY,
-  PAYMENT_ALREADY_PENDING,
-  BOOKING_SLOT_UNAVAILABLE,
-  PAYMENT_ATTEMPTS_EXHAUSTED,
-  RESCHEDULE_COLLECTING_STEP,
-  RESCHEDULE_CONTEXT_TTL_MS,
-  PAYMENT_PROMPT_UNRECORDED,
-  PAYMENT_PROMPT_UNRECORDED_REPLY,
+  RESCHEDULE_COLLECTING_STEP
 } from './constants';
-import { RESCHEDULE_KEYWORD_PATTERN, normalizeQuotes } from './regex';
-import { rememberBookingSlots as storeEarlySlots, carriedOverStale, closedDateReply, earlySlotsExpired, extractStatedSlots, knownSlotsLine, lapsedCarryOver, paymentLapsed, sanitizeSlotValue, sameDayClosedReply, EARLY_SLOT_STEP } from './slot-memory';
-import { addonDetail, addonQuantity, selectedAddons } from './addon-capture';
-import { ADDON_NOTED_PREFIX, ADDON_UNCHANGED_REPLY, ADDON_QUOTED_PRICE_LABEL, ADDON_BALANCE_REPLY } from './constants';
-import { BUDGET_HANDOFF_REPLY } from './constants';
-import { BRAND_RULES, VOICE_RULES, UNKNOWN_ANSWER_REPLY } from './constants';
-import { editionInText, isCustomerNameQuestion, repeatedCollectionQuestion, savedCustomerNameReply } from './reply-voice';
-import { enforceSlogan } from './slogan-guard';
-import { applyEmojiPolicy, emojiReplyType, emojisIn, enforceEmojiPolicy, isOnlyEmojis, stripAssistantEmojis, templateEmojiReply, EMOJI_PROMPT_RULE, type EmojiReplyType } from './emoji-policy';
-import { claimCatalogLink, explicitCatalogListRequest, type CatalogKind } from './catalog-policy';
-import { ADDON_LINK_REPLY, EDITION_LINK_REPLY } from './constants';
-import { bookingProgressReply, addonPickQuestion, carryOverQuestion, nextStep, openTimesReply, sampleSlots, STEP_QUESTIONS, welcomePrefix } from './booking-progress';
-import { createSchemaAlertLimiter, isMissingColumnError, safeSchemaDetails, SCHEMA_MAINTENANCE_REPLY } from '../../config/schema-readiness';
-import { createVerifierEscalationLimiter, currencyAmounts, depositAmounts, verifierCorrectionMessage, verifyWithOneRetry, type VerifierFacts } from './output-verifier';
-import { SEED_EDITION_INCLUSIONS } from '../../config/edition-inclusions';
-import { EDITIONS_PENDING_OWNER_CONFIRMATION } from '../../config/constants';
-import { isFamilyPhotoCountQuestion } from './verified-facts';
+import { ConversationFlowHandler, ConversationFlowMatcher, isBusinessIdentityQuestion, isPlainGreeting } from './conversation-flow.matcher';
+import { emojiReplyType, emojisIn, enforceEmojiPolicy, templateEmojiReply, type EmojiReplyType } from './emoji-policy';
 import {
+  sendStoredInvoiceToCustomer as deliverStoredInvoice,
+  shouldUseInvoiceRequestReply as matchesInvoiceRequest,
+  extractInvoiceNumber as parseInvoiceNumber,
+  extractInvoiceSessionDateRange as parseInvoiceSessionDateRange,
+  getInvoiceSessionDateFromHistory as resolveInvoiceSessionDateFromHistory,
+  shouldDeclineConsolidatedInvoiceRequest as shouldDeclineCombinedInvoice,
+} from './invoice-tools';
+import { type ChatProvider } from './llm/provider';
+import {
+  createCompletionWithToolNameGuard as guardToolCompletion,
+} from './llm/tool-guard';
+import { createVerifierEscalationLimiter } from './output-verifier';
+import {
+  getPackageAdviceReply as buildPackageAdviceReply,
+  getPackageCatalogReply as buildPackageCatalogReply,
+  getPackageSelectionReply as buildPackageSelectionReply,
+  getSameBookingSlotReply as buildSameBookingSlotReply,
+  buildPackageCard as formatPackageCard,
+} from './package-replies';
+import { handlePaymentRecovery, type PaymentMessageKind } from './payment-recovery';
+import {
+  getEarliestImageDeliveryReply as buildEarliestImageDeliveryReply,
+  isEarliestImageDeliveryRequest as matchesEarliestImageDeliveryRequest,
+} from './photo-delivery-replies';
+import { RESCHEDULE_KEYWORD_PATTERN } from './regex';
+import {
+  buildAboutBusinessReply,
+  buildAdditionsReply,
   buildBespokeReply,
   buildBookingForSomeoneElseReply,
+  buildBookingProcessReply,
   buildBusinessIntroductionReply,
-  buildAboutBusinessReply,
   buildContactDetailsReply,
   buildMixedIntentClarificationReply,
   buildPackageBudgetReply,
-  legacyPackageReply,
-  isLashesQuestion,
-  LASHES_FAQ_REPLY,
   buildPortfolioReply,
   buildPostShootProcessReply,
   buildRawFilesReply,
+  getReviewPageReply as buildReviewPageReply,
   buildSocialMediaReply,
+  getSuspendingConceptGalleryReply as buildSuspendingConceptGalleryReply,
   buildTravellingMothersReply,
   buildWebsiteReply,
-  buildAdditionsReply,
-  formatCustomerTime,
-  buildBookingProposalConfirmation,
-  buildCancellationProposal,
-  buildPackageDepositProposal,
-  buildRescheduleProposalConfirmation,
-  isAddonListFollowUp as matchesAddonListFollowUp,
   isAdditionsRequest,
   isBespokeRequest,
-  isBookingForSomeoneElseRequest,
   isBookingProcessRequest,
   isPackageBudgetRequest,
   isPostShootProcessRequest,
   isRawFilesRequest,
   isSocialMediaRequest,
   isTravellingMothersRequest,
-  getReviewPageReply as buildReviewPageReply,
-  getSuspendingConceptGalleryReply as buildSuspendingConceptGalleryReply,
-  previousMessageRequestsConfirmation as matchesConfirmationRequest,
+  LASHES_FAQ_REPLY,
+  legacyPackageReply,
+  isAddonListFollowUp as matchesAddonListFollowUp,
+  previousMessageRequestsConfirmation as matchesConfirmationRequest
 } from './replies';
-import { knowledgeRetrieval } from '../knowledge/retrieval.service';
-import prisma from '../../config/prisma';
-import dayjs from 'dayjs';
-import { bookingService } from '../booking/booking.service';
-import { bookingDraftService } from '../booking/booking-draft.service';
-import { googleCalendarService } from '../calendar/calendar.service';
-import { SERVICE_DURATIONS, DEFAULT_DURATION, MINIMUM_BOOKING_DEPOSIT, PACKAGE_NAME_PATTERN, PACKAGE_NAMES_FOR_EXTRACTION, ADDON_CATALOG, type AddonCatalogItem } from '../../config/constants';
-import { mpesaService } from '../payment/mpesa.service';
-import { circuitBreaker, scoreSentiment, DAILY_TOKEN_CAP, FALLBACK_MESSAGE, PROVIDER_OUTAGE_MESSAGE, shouldNotifyOutage, classifyProviderRateLimit, isProviderRateLimitError } from './resilience.service';
-import { notifyAdmin } from '../notifications/notification.service';
-import { TILL_NAME, TILL_NUMBER, PAYMENT_MESSAGE_ROUTES, parseMpesaMessage,isValidTillPayment } from './till-payment';
-import { businessDay, bookingDateFacts, formatCustomerDate, nextWeekRange, inBusinessTimezone, nowInBusinessTimezone } from '../../utils/time';
-import { getBookingPolicyWindow } from '../../utils/booking-policy';
-import { ConversationFlowMatcher, isBusinessIdentityQuestion, isDeferral, isPlainGreeting, rescheduleTargetText } from './conversation-flow.matcher';
-import { ConversationFlowHandler } from './conversation-flow.handler';
-import { customerReplyTemplates, formatCustomerReply } from '../messaging/customer-reply.templates';
-import { bookingAddonService } from '../booking/booking-addon.service';
-import { invoiceService } from '../invoice/invoice.service';
-import { whatsappService } from '../messaging/whatsapp.service';
-import { createMessageRoutes as buildMessageRoutes, type MessageRoute } from './routes';
-import { explicitlySelectedDeliveryMethod } from './photo-delivery-replies';
+import { savedCustomerNameReply } from './reply-voice';
+import { scoreSentiment } from './resilience.service';
+import { createMessageRoutes as buildMessageRoutes, isAddonAdviceRequest, type MessageRoute } from './routes';
 import {
-  executeConfirmBookingTool as confirmBookingTool,
-  executeConfirmCancellationTool as confirmCancellationTool,
-  executeConfirmRescheduleTool as confirmRescheduleTool,
-  executeCancelBookingTool as cancelBookingTool,
-  executeProposeBookingTool as proposeBookingTool,
-  executeProposeRescheduleTool as proposeRescheduleTool,
-  getCancellationCompletionReply as formatCancellationCompletionReply,
-  getDepositForPackage as validateDeposit,
-  getPackageForDeposit as findPackageForDeposit,
-} from './booking-tools';
-import {
-  executeAddNoteTool as saveSessionNote,
   extractSessionNoteMetadata as buildSessionNoteMetadata,
   executeSaveDeliveryPreferenceTool as saveDeliveryPreference,
+  executeAddNoteTool as saveSessionNote,
 } from './session-tools';
 import {
-  checkTokenBudget as getTokenBudgetStatus,
   escalate as createEscalation,
+  checkTokenBudget as getTokenBudgetStatus,
   logAiJobMetric as recordAiJobMetric,
   recordTokenUsage as saveTokenUsage,
   touchCustomerMemory as updateCustomerMemory,
 } from './usage-and-memory';
-import { buildBookingProcessReply } from './booking-process-reply';
-import { handlePaymentRecovery, paymentAttemptsExhaustedReply, type PaymentMessageKind } from './payment-recovery';
-import {
-  extractInvoiceNumber as parseInvoiceNumber,
-  extractInvoiceSessionDateRange as parseInvoiceSessionDateRange,
-  getInvoiceSessionDateFromHistory as resolveInvoiceSessionDateFromHistory,
-  sendStoredInvoiceToCustomer as deliverStoredInvoice,
-  shouldDeclineConsolidatedInvoiceRequest as shouldDeclineCombinedInvoice,
-  shouldUseInvoiceRequestReply as matchesInvoiceRequest,
-} from './invoice-tools';
-import {
-  getPastAppointmentsListReply as buildPastAppointmentsListReply,
-  shouldUsePastAppointmentsListReply as matchesPastAppointmentsListRequest,
-} from './booking-history-replies';
-import {
-  getConfirmedSessionFollowUpReply as buildConfirmedSessionFollowUpReply,
-  formatBookingDuration as formatAppointmentDuration,
-  getBookingStatusReply as buildBookingStatusReply,
-  getLastAppointmentDetailsReply as buildLastAppointmentDetailsReply,
-  getPastAppointmentReply as buildPastAppointmentReply,
-  getUpcomingAppointmentDetailsReply as buildUpcomingAppointmentDetailsReply,
-  getUpcomingAppointmentTimeReply as buildUpcomingAppointmentTimeReply,
-  isPastAppointmentFollowUp as matchesPastAppointmentFollowUp,
-  shouldUseBookingStatusReply as matchesBookingStatusRequest,
-  shouldUseLastAppointmentDetailsReply as matchesLastAppointmentDetailsRequest,
-  shouldUsePastAppointmentReply as matchesPastAppointmentRequest,
-  shouldUseUpcomingAppointmentDetailsReply as matchesUpcomingAppointmentDetailsRequest,
-  shouldUseUpcomingAppointmentTimeReply as matchesUpcomingAppointmentTimeRequest,
-  wasUpcomingAppointmentDetailsJustProvided as wasAppointmentDetailsJustProvided,
-} from './appointment-replies';
-import {
-  buildPackageCard as formatPackageCard,
-  getPackageAdviceReply as buildPackageAdviceReply,
-  getPackageCatalogReply as buildPackageCatalogReply,
-  getPackageSelectionReply as buildPackageSelectionReply,
-  getSameBookingSlotReply as buildSameBookingSlotReply,
-} from './package-replies';
-import {
-  getEarliestImageDeliveryReply as buildEarliestImageDeliveryReply,
-  isEarliestImageDeliveryRequest as matchesEarliestImageDeliveryRequest,
-} from './photo-delivery-replies';
-import { completeTillBooking } from './till-booking-confirmation';
-
-function isAvailableSlotList(result: string[] | { status: string; reason: string }): result is string[] {
-  return Array.isArray(result);
-}
+export { BookingExtractor } from './extraction';
+export { createChatCompletion, getGroqCooldownUntil, getGroqRateLimitSnapshots } from './llm/provider';
 
 export class AgentService {
   private readonly naturalAssistantMode = String(process.env.AI_ASSISTANT_NATURAL_MODE || 'true').toLowerCase() === 'true';
@@ -273,7 +214,6 @@ export class AgentService {
   private readonly shouldAlertSchemaMismatch = createSchemaAlertLimiter();
   /** Rate-limits frustration escalations to at most one per 5 minutes, matching the outage-alert pattern. */
   private readonly shouldEscalateFrustration = createSchemaAlertLimiter(5 * 60_000);
-  private activeTurnContext?: ReplyContext;
 
   private isNaturalAssistantModeEnabled(): boolean {
     return this.naturalAssistantMode;
@@ -316,7 +256,6 @@ export class AgentService {
         `Customer question handed off to team: "${ctx.userMessage.slice(0, 300)}" (Reply: "${reply.slice(0, 200)}")`
       ));
     }
-    this.activeTurnContext = undefined;
     this.logInBackground('AI job metric', () => this.logAiJobMetric({
       customerId: ctx.customerId,
       platform: ctx.platform,
@@ -381,19 +320,6 @@ export class AgentService {
         return OFFICIAL_WEBSITE_URLS.home + trailingPunctuation;
       }
     );
-  }
-
-  private normalizeToolName(rawName: string): string {
-    return normalizeGuardedToolName(rawName);
-  }
-
-  private isToolNameValidationError(error: any): boolean {
-    return isMalformedToolNameError(error);
-  }
-
-  /** Provider rejects the turn when the model emits a tool call while no tools were exposed. */
-  private isToolCallWithoutToolsError(error: any): boolean {
-    return isNoToolsCallError(error);
   }
 
   public async createCompletionWithToolNameGuard(
@@ -517,76 +443,42 @@ export class AgentService {
   }
 
   /** Deterministic reply for the detected intent when the verifier cannot use the model's reply. */
-
-/** Deterministic reply for the detected intent when the verifier cannot use the model's reply. */
-public async getVerifierTemplateReply(
-  customerId: string,
-  userMessage: string,
-  history: { role: 'user' | 'assistant'; content: string }[]
-): Promise<string | null> {
-  if (this.shouldResolvePackageSelectionImmediately(userMessage)) {
-    return this.getPackageSelectionReply(customerId, userMessage);
-  }
-
-  if (this.isAddonAdviceRequest(userMessage, history)) {
-
-    return null;
-
-  }
-
-  if (/\b(?:add-?ons?|optional extras?|extras?)\b/i.test(userMessage)) {
-    return this.getCatalogDisplayReply(customerId, 'whatsapp', 'addons', userMessage, history);
-  }
-
-  if (this.conversationFlows.isPackageCatalogRequest(userMessage, history)) {
-    return EDITION_LINK_REPLY;
-  }
-
-  if (isPlainGreeting(userMessage)) {
-    if (history.length > 0) {
-      if (this.isNaturalAssistantModeEnabled()) {
-        return null;
-      }
-      return 'Welcome back! How can I help you today?';
+  public async getVerifierTemplateReply(
+    customerId: string,
+    userMessage: string,
+    history: { role: 'user' | 'assistant'; content: string }[]
+  ): Promise<string | null> {
+    if (this.shouldResolvePackageSelectionImmediately(userMessage)) {
+      return this.getPackageSelectionReply(customerId, userMessage);
     }
 
-    return buildBusinessIntroductionReply();
+    if (isAddonAdviceRequest(userMessage, history)) {
+      return null;
+    }
+
+    if (/\b(?:add-?ons?|optional extras?|extras?)\b/i.test(userMessage)) {
+      return this.getCatalogDisplayReply(customerId, 'whatsapp', 'addons', userMessage, history);
+    }
+
+    if (this.conversationFlows.isPackageCatalogRequest(userMessage, history)) {
+      return EDITION_LINK_REPLY;
+    }
+
+    if (isPlainGreeting(userMessage)) {
+      if (history.length > 0) {
+        if (this.isNaturalAssistantModeEnabled()) {
+          return null;
+        }
+        return 'Welcome back! How can I help you today?';
+      }
+
+      return buildBusinessIntroductionReply();
+    }
+
+    return null;
   }
 
-  return null;
-}
 
-
-
-private isAddonAdviceRequest(
-  userMessage: string,
-  history: { role: 'user' | 'assistant'; content: string }[]
-): boolean {
-  const asksForAdvice =
-    /\b(recommend|recommendation|suggest|suggestion|which would you|which one|what would you|most clients like|popular|best option|specific ones?|any specific|what do you recommend)\b/i
-      .test(userMessage);
-
-  if (!asksForAdvice) return false;
-
-  const recentContext = [
-    ...history.slice(-8).map((message) => message.content),
-    userMessage,
-  ].join('\n');
-
-  return /\b(add-?ons?|optional extras?|extras?|power suit|extra outfit|extra edited photos?|digital art edits?|styled wig|wig hire|wig styling|sculpture set|suspending concept)\b/i
-    .test(recentContext);
-}
-
-private getAddonAdviceReply(): string {
-  return [
-    'A few lovely options to consider are:',
-    'Ã¢â‚¬Â¢ Extra outfit - KSh 4,000 if youÃ¢â‚¬â„¢d like another look.',
-    'Ã¢â‚¬Â¢ Extra edited photos - KSh 1,000 each for more finished images.',
-    'Ã¢â‚¬Â¢ Power Suit - KSh 10,000 if it isnÃ¢â‚¬â„¢t already included in your edition, for a bold, structured look.',
-    'Ã¢â‚¬Â¢ Styled wig hire - KSh 4,000; this needs to be booked in advance.',
-    `You can see the full list here: ${OFFICIAL_WEBSITE_URLS.packages}`,
-  ].join('\n');
-}
 
   private shouldUseBookingProcessReply(userMessage: string): boolean {
     return isBookingProcessRequest(userMessage);
@@ -715,11 +607,6 @@ private getAddonAdviceReply(): string {
     return matchesAddonListFollowUp(userMessage, history);
   }
 
-  /** Collapse unicode dashes so regexes written with "-" still match model output. */
-  private normalizeHyphens(value: string): string {
-    return value.replace(/[\u2010-\u2015\u2212]/g, '-');
-  }
-
   public isDecliningOptionalAddons(
     userMessage: string,
     history: { role: 'user' | 'assistant'; content: string }[]
@@ -742,16 +629,7 @@ private getAddonAdviceReply(): string {
 
   /** Exact add-on pricing injected into the system prompt so the model cannot invent it. */
   private getAddonPricingLine(conversation = ''): string {
-    const priced = ADDON_CATALOG.filter((item) => item.unitPrice > 0)
-      .map((item) => `${item.name}: Ksh ${item.unitPrice.toLocaleString()}${item.quantityFromNote ? ' each' : ''}`)
-      .join('; ');
-    const quoted = ADDON_CATALOG.filter((item) => item.unitPrice === 0)
-      .map((item) => item.name)
-      .join(', ');
-    // Descriptions only for add-ons named in the conversation; the free Groq tier caps a request at 8,000 tokens.
-    const details = ADDON_CATALOG.filter((item) => item.match.test(conversation))
-      .map((item) => `${item.name}: ${addonDetail(item)}`).join(' | ');
-    return `${priced}. Quoted by package tier (no fixed price): ${quoted}.${details ? ` ADD-ON DETAILS: ${details}` : ''} ADD-ON RULES: never charge an add-on the customer's edition already includes; never invent prices for quoted items, availability or production details; answer one add-on only about that add-on; list add-ons briefly grouped as Image & delivery, Styling & wardrobe, Creative production.`;
+    return getAddonPricingLine(conversation);
   }
 
   private shouldUsePreviousAddonReply(
@@ -796,7 +674,7 @@ private getAddonAdviceReply(): string {
     return isSocialMediaRequest(userMessage);
   }
 
-private getStudioPolicyReply(userMessage: string): string | null {
+  private getStudioPolicyReply(userMessage: string): string | null {
     return resolveStudioPolicyReply(userMessage);
   }
 
@@ -883,16 +761,16 @@ private getStudioPolicyReply(userMessage: string): string | null {
     return buildUpcomingAppointmentTimeReply(customerId);
   }
 
-    private shouldUsePastAppointmentReply(userMessage: string): boolean {
-      return matchesPastAppointmentRequest(userMessage);
-    }
+  private shouldUsePastAppointmentReply(userMessage: string): boolean {
+    return matchesPastAppointmentRequest(userMessage);
+  }
 
-      private isPastAppointmentFollowUp(
-        userMessage: string,
-        history: { role: 'user' | 'assistant', content: string }[]
-      ): boolean {
-        return matchesPastAppointmentFollowUp(userMessage, history);
-      }
+  private isPastAppointmentFollowUp(
+    userMessage: string,
+    history: { role: 'user' | 'assistant', content: string }[]
+  ): boolean {
+    return matchesPastAppointmentFollowUp(userMessage, history);
+  }
 
   private buildPackageCard(pkg: {
     name: string;
@@ -1032,18 +910,18 @@ private getStudioPolicyReply(userMessage: string): string | null {
     return buildContactDetailsReply();
   }
 
-private getBookingForSomeoneElseReply(userMessage = ''): string {
+  private getBookingForSomeoneElseReply(userMessage = ''): string {
     const lower = userMessage.toLowerCase();
     const relation =
       lower.includes('wife') ? 'your wife' :
-      lower.includes('sister') ? 'your sister' :
-      lower.includes('husband') ? 'your husband' :
-      lower.includes('brother') ? 'your brother' :
-      lower.includes('friend') ? 'your friend' :
-      lower.includes('partner') ? 'your partner' :
-      lower.includes('daughter') ? 'your daughter' :
-      lower.includes('mother') ? 'your mother' :
-      'her';
+        lower.includes('sister') ? 'your sister' :
+          lower.includes('husband') ? 'your husband' :
+            lower.includes('brother') ? 'your brother' :
+              lower.includes('friend') ? 'your friend' :
+                lower.includes('partner') ? 'your partner' :
+                  lower.includes('daughter') ? 'your daughter' :
+                    lower.includes('mother') ? 'your mother' :
+                      'her';
     return buildBookingForSomeoneElseReply(relation);
   }
 
@@ -1126,7 +1004,7 @@ private getBookingForSomeoneElseReply(userMessage = ''): string {
     return getSystemPrompt(businessContext, platform, includePackagePricing, includeAddonPricing, packagePricingLine, conversation, options);
   }
 
-  private async runAgent(customerId: string, userMessage: string, history: { role: 'user'|'assistant', content: string }[] = [], platform: string = 'whatsapp'): Promise<{ content: string; tokensUsed: number; failureType?: string }> {
+  private async runAgent(customerId: string, userMessage: string, history: { role: 'user' | 'assistant', content: string }[] = [], platform: string = 'whatsapp'): Promise<{ content: string; tokensUsed: number; failureType?: string }> {
     return executeAgentRun.call(this, customerId, userMessage, history, platform);
   }
 
@@ -1140,22 +1018,22 @@ private getBookingForSomeoneElseReply(userMessage = ''): string {
     return buildMessageRoutes.call(this, customerId, userMessage, history, platform, startedAt);
   }
 
-  async handleMessage(customerId: string, rawMessage: string, rawHistory: { role: 'user'|'assistant', content: string }[] = [], platform: string = 'whatsapp'): Promise<string> {
+  async handleMessage(customerId: string, rawMessage: string, rawHistory: { role: 'user' | 'assistant', content: string }[] = [], platform: string = 'whatsapp'): Promise<string> {
     return handleMessageFlow.call(this, customerId, rawMessage, rawHistory, platform);
   }
 
   private isCasualGreeting(message: string): boolean {
-  const lines = message
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(Boolean);
+    const lines = message
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(Boolean);
 
-  if (lines.length === 0) return false;
+    if (lines.length === 0) return false;
 
-  return lines.every(line =>
-    /^(?:hi+|hello+|hey+|hallo)(?:\s+(?:there|you|team|fiesta(?:\s+house)?|everyone|all))?[\s!.,?]*$/i.test(line)
-  );
-}
+    return lines.every(line =>
+      /^(?:hi+|hello+|hey+|hallo)(?:\s+(?:there|you|team|fiesta(?:\s+house)?|everyone|all))?[\s!.,?]*$/i.test(line)
+    );
+  }
   public async decorateTemplateEmoji(customerId: string, platform: string, reply: string, replyType: EmojiReplyType,
     userMessage: string, history: { role: 'user' | 'assistant'; content: string; createdAt?: Date | string }[]): Promise<string> {
     const lastAssistant = [...history].reverse().find(message => message.role === 'assistant');
@@ -1173,7 +1051,7 @@ private getBookingForSomeoneElseReply(userMessage = ''): string {
   }
 
   public async handleSchemaMismatch(customerId: string, userMessage: string, platform: string, error: unknown) {
-    return handleSchemaMismatch(customerId, userMessage, platform, error, this.shouldAlertSchemaMismatch);
+    return handleSchemaMismatch.call(this, customerId, userMessage, platform, error, this.shouldAlertSchemaMismatch);
   }
 
   public async captureMpesaMessage(
@@ -1296,8 +1174,8 @@ private getBookingForSomeoneElseReply(userMessage = ''): string {
     return getDepositAmountFromProposalHistory(history);
   }
 
- 
-   public async tryImmediateConfirmation(
+
+  public async tryImmediateConfirmation(
     customerId: string,
     userMessage = '',
     history: { role: 'user' | 'assistant'; content: string }[] = []
@@ -1346,9 +1224,10 @@ private getBookingForSomeoneElseReply(userMessage = ''): string {
    */
   public async escalate(customerId: string, escalationType: string, description: string, sentimentScore?: number): Promise<boolean> {
     const recorded = await createEscalation(customerId, escalationType, description, sentimentScore);
+    const activeTurnContext = turnContextStorage.getStore();
 
-    if (recorded && this.activeTurnContext && this.activeTurnContext.customerId === customerId) {
-      this.activeTurnContext.escalatedThisTurn = true;
+    if (recorded && activeTurnContext && activeTurnContext.customerId === customerId) {
+      activeTurnContext.escalatedThisTurn = true;
     }
 
     return recorded;

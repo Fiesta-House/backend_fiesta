@@ -1,30 +1,88 @@
 
 import prisma from '../../config/prisma';
 
-import { bookingService } from '../booking/booking.service';
+import dayjs from 'dayjs';
+import { DEFAULT_DURATION,MINIMUM_BOOKING_DEPOSIT,PACKAGE_NAMES_FOR_EXTRACTION,SERVICE_DURATIONS } from '../../config/constants';
+import { getBookingPolicyWindow } from '../../utils/booking-policy';
+import { bookingDateFacts,businessDay,inBusinessTimezone } from '../../utils/time';
 import { bookingDraftService } from '../booking/booking-draft.service';
+import { bookingService } from '../booking/booking.service';
 import { googleCalendarService } from '../calendar/calendar.service';
 import { invoiceService } from '../invoice/invoice.service';
-import { TILL_NAME, TILL_NUMBER } from './till-payment';
-import { SERVICE_DURATIONS, DEFAULT_DURATION } from '../../config/constants';
 import { notifyAdmin } from '../notifications/notification.service';
-import { businessDay, bookingDateFacts, inBusinessTimezone } from '../../utils/time';
-import { getBookingPolicyWindow } from '../../utils/booking-policy';
-import dayjs from 'dayjs';
-import { BOOKING_SLOT_UNAVAILABLE, RESCHEDULE_COLLECTING_STEP } from './constants';
-import { isUsableName, sanitizeSlotValue } from './slot-memory';
+import { BOOKING_SLOT_UNAVAILABLE,RESCHEDULE_COLLECTING_STEP } from './constants';
+import { isCancellationProposalExpired } from './flows/cancellation-flow';
 import { isRescheduleWithin72Hours } from './flows/reschedule-flow';
 import { notifyRescheduleAdmin } from './helpers/resilience-handlers';
-import { isCancellationProposalExpired } from './flows/cancellation-flow';
-import {
-  getPackageForDeposit,
-  getDepositForPackage,
-} from './booking-deposit';
+import { isUsableName,sanitizeSlotValue } from './slot-memory';
+import { TILL_NAME,TILL_NUMBER } from './till-payment';
 
-export {
-  getPackageForDeposit,
-  getDepositForPackage,
-} from './booking-deposit';
+export async function getPackageForDeposit(
+  packageName?: string
+): Promise<{ name: string; deposit: number | null } | null> {
+  if (!packageName) {
+    return prisma.package.findFirst({
+      where: { name: { in: [...PACKAGE_NAMES_FOR_EXTRACTION] } },
+      orderBy: { deposit: 'asc' },
+      select: { name: true, deposit: true },
+    });
+  }
+
+  const normalizedName = packageName.trim().toLowerCase()
+    .replace(/\s+(?:package|edition)$/i, '');
+
+  const canonicalName = PACKAGE_NAMES_FOR_EXTRACTION.find((name) => {
+    const normalizedPackageName = name.toLowerCase();
+
+    return normalizedPackageName === normalizedName
+      || normalizedPackageName.replace(/^the\s+/, '') === normalizedName;
+  }) || packageName.trim();
+
+  return prisma.package.findUnique({
+    where: { name: canonicalName },
+    select: { name: true, deposit: true },
+  });
+}
+
+export function getDepositForPackage(
+  pkg: { name: string; deposit: number | null } | null | undefined
+): number {
+  if (!pkg) {
+    throw new Error('No package deposit is configured. Ask the studio team to confirm the amount.');
+  }
+
+  const isProductionMpesa =
+    (process.env.MPESA_ENVIRONMENT || 'sandbox').toLowerCase() === 'production';
+
+  const localOverride = Number(process.env.LOCAL_DEPOSIT_OVERRIDE);
+
+  const depositAmount: unknown =
+    !isProductionMpesa
+    && process.env.NODE_ENV !== 'production'
+    && !process.env.NODE_TEST_CONTEXT
+    && Number.isInteger(localOverride)
+    && localOverride > 0
+      ? localOverride
+      : pkg.deposit;
+
+  if (
+    typeof depositAmount !== 'number'
+    || !Number.isInteger(depositAmount)
+    || depositAmount < 1
+  ) {
+    throw new Error(
+      `The configured deposit for ${pkg.name} is missing or invalid. Do not quote or initiate payment; ask the studio team to correct package pricing.`
+    );
+  }
+
+  if (isProductionMpesa && depositAmount < MINIMUM_BOOKING_DEPOSIT) {
+    throw new Error(
+      `The configured booking deposit is below the KSh ${MINIMUM_BOOKING_DEPOSIT.toLocaleString()} minimum. Do not initiate payment; ask the studio team to correct package pricing.`
+    );
+  }
+
+  return depositAmount;
+}
 
 export async function executeProposeBookingTool(
   this: any,

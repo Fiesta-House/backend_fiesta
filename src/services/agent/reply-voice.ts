@@ -1,7 +1,7 @@
 import { PACKAGE_NAMES_FOR_EXTRACTION } from '../../config/constants';
-import { EARLY_SLOT_STEP, isUsableName, sanitizeSlotValue } from './slot-memory';
-import { normalizeQuotes } from './regex';
 import { inBusinessTimezone } from '../../utils/time';
+import { normalizeQuotes } from './regex';
+import { EARLY_SLOT_STEP,isUsableName,sanitizeSlotValue } from './slot-memory';
 
 type ConfirmedSession = { status: string; service: string; dateTime: Date };
 

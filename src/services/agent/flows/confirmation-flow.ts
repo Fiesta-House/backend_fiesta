@@ -1,36 +1,36 @@
 import dayjs from 'dayjs';
 import prisma from '../../../config/prisma';
-import {
-  TILL_NAME,
-  TILL_NUMBER,
-} from '../till-payment';
-import {
-  PAYMENT_CONFIRMATION_REQUIRED_REPLY,
-  BOOKING_SLOT_UNAVAILABLE,
-  PAYMENT_ALREADY_PENDING,
-} from '../constants';
-import { EARLY_SLOT_STEP } from '../slot-memory';
-import { editionInText } from '../reply-voice';
 import { businessDay } from '../../../utils/time';
 import { customerReplyTemplates } from '../../messaging/customer-reply.templates';
-import {
-  executeConfirmBookingTool,
-  executeConfirmRescheduleTool,
-  executeConfirmCancellationTool,
-  getCancellationCompletionReply,
-  getPackageForDeposit,
-  getDepositForPackage,
-} from '../booking-tools';
 import { getBookingStatusReply as buildBookingStatusReply } from '../appointment-replies';
-import { handlePaymentRecovery, type PaymentMessageKind } from '../payment-recovery';
 import {
-  hasPendingCancellationProposal,
-  isCancellationProposalExpired,
-  isCancellationConfirmation,
-} from './cancellation-flow';
-import { notifyRescheduleAdmin } from '../helpers/resilience-handlers';
+executeConfirmBookingTool,
+executeConfirmCancellationTool,
+executeConfirmRescheduleTool,
+getCancellationCompletionReply,
+getDepositForPackage,
+getPackageForDeposit,
+} from '../booking-tools';
+import {
+BOOKING_SLOT_UNAVAILABLE,
+PAYMENT_ALREADY_PENDING,
+PAYMENT_CONFIRMATION_REQUIRED_REPLY,
+} from '../constants';
 import { isOnlyEmojis } from '../emoji-policy';
+import { notifyRescheduleAdmin } from '../helpers/resilience-handlers';
+import { handlePaymentRecovery } from '../payment-recovery';
 import { previousMessageRequestsConfirmation as matchesConfirmationRequest } from '../replies';
+import { editionInText } from '../reply-voice';
+import { EARLY_SLOT_STEP } from '../slot-memory';
+import {
+TILL_NAME,
+TILL_NUMBER,
+} from '../till-payment';
+import {
+hasPendingCancellationProposal,
+isCancellationConfirmation,
+isCancellationProposalExpired,
+} from './cancellation-flow';
 
 export function isExplicitConfirmation(userMessage: string): boolean {
   const normalized = userMessage

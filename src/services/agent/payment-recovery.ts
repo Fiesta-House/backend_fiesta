@@ -1,14 +1,13 @@
 
+import { DEFAULT_DURATION,SERVICE_DURATIONS } from '../../config/constants';
 import prisma from '../../config/prisma';
+import { bookingDateFacts,businessDay,formatCustomerDate,inBusinessTimezone } from '../../utils/time';
 import { bookingService } from '../booking/booking.service';
-import { mpesaService } from '../payment/mpesa.service';
-import { DEFAULT_DURATION, SERVICE_DURATIONS } from '../../config/constants';
-import { bookingDateFacts, businessDay, formatCustomerDate, inBusinessTimezone } from '../../utils/time';
-import { buildBookingProposalConfirmation, formatCustomerTime } from './replies';
-import { editionInText } from './reply-voice';
 import { PAYMENT_PROMPT_UNRECORDED_REPLY } from './constants';
-import { completeTillBooking } from './till-booking-confirmation';
+import { formatCustomerTime } from './replies';
+import { editionInText } from './reply-voice';
 import { paymentLapsed } from './slot-memory';
+import { completeTillBooking } from './till-booking-confirmation';
 
 export const MAX_PAYMENT_ATTEMPTS = 3;
 export const PAYMENT_PROMPT_TIMEOUT_MS = 2 * 60_000;

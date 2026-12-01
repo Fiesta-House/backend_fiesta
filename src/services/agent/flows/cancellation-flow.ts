@@ -1,14 +1,14 @@
-import prisma from '../../../config/prisma';
-import {
-  CANCELLATION_PROPOSAL_TTL_MS,
-  RESCHEDULE_COLLECTING_STEP,
-} from '../constants';
 import { PACKAGE_NAMES_FOR_EXTRACTION } from '../../../config/constants';
-import { BookingExtractor } from '../extraction';
-import { paymentLapsed } from '../slot-memory';
-import { inBusinessTimezone } from '../../../utils/time';
+import prisma from '../../../config/prisma';
 import { getBookingPolicyWindow } from '../../../utils/booking-policy';
+import { inBusinessTimezone } from '../../../utils/time';
+import {
+CANCELLATION_PROPOSAL_TTL_MS,
+RESCHEDULE_COLLECTING_STEP,
+} from '../constants';
+import { BookingExtractor } from '../extraction';
 import { buildCancellationProposal } from '../replies';
+import { paymentLapsed } from '../slot-memory';
 import { escalate } from '../usage-and-memory';
 
 export function isCancellationConfirmation(userMessage: string): boolean {

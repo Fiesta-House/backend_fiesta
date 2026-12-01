@@ -1,21 +1,21 @@
-import prisma from '../../../config/prisma';
 import {
-  PACKAGE_NAMES_FOR_EXTRACTION,
-  EDITIONS_PENDING_OWNER_CONFIRMATION,
-  ADDON_CATALOG,
+ADDON_CATALOG,
+EDITIONS_PENDING_OWNER_CONFIRMATION,
+PACKAGE_NAMES_FOR_EXTRACTION,
 } from '../../../config/constants';
 import { SEED_EDITION_INCLUSIONS } from '../../../config/edition-inclusions';
-import {
-  PACKAGE_PRICING_FALLBACK,
-  BRAND_RULES,
-  VOICE_RULES,
-  OFFICIAL_WEBSITE_URLS,
-  UNKNOWN_ANSWER_REPLY,
-} from '../constants';
-import { TILL_NUMBER, TILL_NAME } from '../till-payment';
-import { EMOJI_PROMPT_RULE } from '../emoji-policy';
-import { addonDetail } from '../addon-capture';
+import prisma from '../../../config/prisma';
 import { nowInBusinessTimezone } from '../../../utils/time';
+import { addonDetail } from '../addon-capture';
+import {
+BRAND_RULES,
+OFFICIAL_WEBSITE_URLS,
+PACKAGE_PRICING_FALLBACK,
+UNKNOWN_ANSWER_REPLY,
+VOICE_RULES,
+} from '../constants';
+import { EMOJI_PROMPT_RULE } from '../emoji-policy';
+import { TILL_NAME,TILL_NUMBER } from '../till-payment';
 
 export function getAddonPricingLine(conversation = ''): string {
   const priced = ADDON_CATALOG.filter((item) => item.unitPrice > 0)
@@ -63,6 +63,8 @@ export async function getPackagePricingLine(): Promise<string> {
 export type SystemPromptOptions = {
   includeEditions?: boolean;
   includeWorkflow?: boolean;
+  includeWardrobePolicy?: boolean;
+  compactStyle?: boolean;
 };
 
 export function getSystemPrompt(
@@ -76,6 +78,8 @@ export function getSystemPrompt(
 ): string {
   const includeEditions = options.includeEditions ?? true;
   const includeWorkflow = options.includeWorkflow ?? true;
+  const includeWardrobePolicy = options.includeWardrobePolicy ?? true;
+  const compactStyle = options.compactStyle ?? false;
   const nowMoment = nowInBusinessTimezone();
   const currentHour = nowMoment.hour();
   const timePeriod = currentHour >= 5 && currentHour < 12
@@ -130,14 +134,14 @@ Business Context and Customer History:
 ${includeEditions ? `CANONICAL EDITION INCLUSIONS:
 ${editionInclusionContext}
 
-` : ''}AUTHORITATIVE PARTICIPANT AND WARDROBE POLICY:
+` : ''}${includeWardrobePolicy ? `AUTHORITATIVE PARTICIPANT AND WARDROBE POLICY:
 - Fiesta House studio maternity gowns, studio outfits and outfit styling are provided exclusively for the expectant mother.
 - Partners, toddlers, children, other family members and friends joining a session must bring and wear their own clothing. The studio does not provide or style outfits for them.
 - The expectant mother may choose from the studio wardrobe or bring her own outfits, subject to the selected package outfit allowance and applicable extra-outfit terms.
 - Package outfit counts and included outfit styling always refer to the expectant mother, never to accompanying participants.
 - Apply this policy across all platforms and phrasings. Answer naturally and directly; do not imply that accompanying participants can choose, borrow or receive studio outfits.
 
-${businessContext}
+` : ''}${businessContext}
 
 Business Context is reference material, not a checklist. Use only the parts relevant to her current message; never mention prices, packages, add-ons, links or procedures just because they appear there.
 
@@ -214,7 +218,15 @@ C4. POST-APPOINTMENT: never offer to reschedule or cancel an appointment whose t
 
 C5. MISSED CALLS: if she says she called the studio and nobody answered, respond with genuine empathy. The team is most likely mid-shoot. Reassure her that you are available right now on WhatsApp and can answer questions or help her book straight away.
 
-[D] CONVERSATION STYLE
+${compactStyle ? `[D] CONVERSATION STYLE
+- Write like a warm, polished human concierge on WhatsApp—never robotic or scripted. Understand Swahili, Sheng, typos and casual banter.
+- Never use corporate clichés ("Thanks for letting me know", "How may I assist you?", "Please be advised", "Kindly note").
+- Match greetings to the actual Nairobi time period (${timePeriod}); if she greets with the wrong time of day, chuckle warmly and use the right one. Never add services, links or booking pitches to greetings or thank-yous.
+- Keep replies concise (2–4 sentences, plain WhatsApp text, under ~800 chars; no markdown tables for comparisons). Vary your phrasing and use her first name naturally when known.
+- Write edition names in prose as "the Muse", "the Queen", etc. Do not re-ask an already chosen edition/detail in an active booking, and never force a booking question into an informational or thank-you turn.
+- Reassure first on sensitive/body-size questions; if a detail is not in Business Context, say the team will confirm.
+${BRAND_RULES}
+${EMOJI_PROMPT_RULE}` : `[D] CONVERSATION STYLE
 
 D0. WARMTH AND INTENT: behave like a smart, attentive host, not a script. Work out what she means, including typos, Swahili, Sheng and half-finished thoughts, and answer that first, with the smallest reply that serves her intent.
 - Greeting: return it warmly aligned with the actual current Nairobi time period (${timePeriod}: morning 5am–12pm, afternoon 12pm–5pm, evening 5pm onwards). If the customer greets with the wrong time of day (e.g. says "good morning" when it is ${timePeriod.toLowerCase()}), DO NOT blindly echo their mistake. Greet with the actual time of day ("Good ${timePeriod.toLowerCase()}!") or a warm "Hello!" / "Habari!". No services, links or booking questions in greetings.
@@ -257,5 +269,5 @@ D7. DESCRIBING THE STUDIO: use only facts in Business Context (a boutique luxury
 
 D8. CLOSING: end naturally, with a short caring line only when it fits. Add a booking question only when she has shown booking intent or reached a genuine decision point, and never repeat your previous question.
 
-D9. SENSITIVE DISCLOSURES: when she shares body size, health, pregnancy worries or personal circumstances, reassure her first in your own words, then answer only with facts in Business Context. Never promise fit, sizing, results or availability that Business Context does not state; say the team will confirm instead.`;
+D9. SENSITIVE DISCLOSURES: when she shares body size, health, pregnancy worries or personal circumstances, reassure her first in your own words, then answer only with facts in Business Context. Never promise fit, sizing, results or availability that Business Context does not state; say the team will confirm instead.`}`;
 }
