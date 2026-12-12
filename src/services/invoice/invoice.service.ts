@@ -119,6 +119,7 @@ export class InvoiceService {
     const normalized = service.trim().replace(/^the\s+/i, '').toLowerCase();
 
     const editions: Record<string, string> = {
+      aura: 'The Aura',
       bloom: 'The Bloom',
       muse: 'The Muse',
       icon: 'The Icon',

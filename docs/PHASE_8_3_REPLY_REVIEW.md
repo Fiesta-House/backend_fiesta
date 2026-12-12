@@ -65,11 +65,11 @@ are uncommitted pending wording approval; unrelated concurrent edits are retaine
 
 ```text
 Here is how booking works:
-1. Choose from our 7 editions. See them here: https://www.fiestahousematernity.com/session-packages
+1. Choose from our 8 editions. See them here: https://www.fiestahousematernity.com/session-packages
 2. Share your preferred date and time. We are closed on Mondays.
 3. Choose any optional extras from the same page: https://www.fiestahousematernity.com/session-packages
 4. We check availability; a Ksh 2,000 deposit secures your slot.
-5. Once you confirm the proposal, we send the M-Pesa prompt. Your booking is confirmed after the deposit is received.
+5. Once you confirm the proposal, we share our M-Pesa Till number (670241) to pay the deposit. Share your M-Pesa confirmation message here and a team member will confirm your booking.
 6. Come for your session at 4th Avenue Parklands, Diamond Plaza Annex, 2nd Floor, Nairobi.
 7. Pay the remaining balance after your session by M-Pesa or cash.
 Edited photos are ready 10 working days after your session and shared through a secure download link.
@@ -86,12 +86,13 @@ mechanism is proposed or implemented. This is the complete current reply:
 Fiesta House Maternity - Rate Card 2026
 
 Here are our maternity editions:
-THE BLOOM - Ksh 15,000 | 1.5 hours | 6 edited photos
-THE MUSE - Ksh 25,000 | 2 hours | 12 edited photos
-THE ICON - Ksh 35,000 | 2.5 hours | 15 edited photos
-THE LEGEND - Ksh 45,000 | 2.5 hours | 15 edited photos
-THE QUEEN - Ksh 55,000 | 3 hours | 20 edited photos
-THE EMPRESS - Ksh 70,000 | Ask me for details
+THE AURA - Ksh 10,000 | 1 hour | 5 edited photos
+THE BLOOM - Ksh 15,000 | 1.5 hours | 10 edited photos
+THE MUSE - Ksh 25,000 | 2 hours | 15 edited photos
+THE ICON - Ksh 35,000 | 2.5 hours | 20 edited photos
+THE LEGEND - Ksh 45,000 | 2.5 hours | 25 edited photos
+THE QUEEN - Ksh 55,000 | 3 hours | 30 edited photos
+THE EMPRESS - Ksh 70,000 | 3.5 hours | 35 edited photos
 THE GODDESS - Ksh 120,000 | 5 hours | 30 edited photos
 
 Tell me which edition you're considering and I'll share its inclusions and anything the team still needs to confirm.
@@ -102,15 +103,29 @@ Tell me which edition you're considering and I'll share its inclusions and anyth
 ```text
 THE ICON - Ksh 35,000
 - Session length: 2.5 hours
-- 15 final edited photos
+- 20 final edited photos
 - Professional makeup
 - 4 studio outfits with styling
 - 1 A3 fine art mount
 https://www.fiestahousematernity.com/session-packages
 ```
 
-An Empress detail request receives:
-"The team will confirm the exact inclusions for you."
+## Requested detail: THE EMPRESS
+
+```text
+THE EMPRESS - Ksh 70,000
+- Session length: 3.5 hours
+- 35 final edited photos
+- Professional makeup
+- 4 studio outfits with styling
+- Fiesta House Power Suit
+- 2 styled wigs
+- Custom balloon backdrop with flowers
+- Hardcover photobook (8x8")
+- 1 A3 fine art mount
+https://www.fiestahousematernity.com/session-packages
+```
+
 A Bloom runtime row contradicting the seed's 1.5-hour duration is withheld for
 review, not silently overwritten. The same review wording applies to that mismatch.
 
@@ -129,11 +144,11 @@ The optional 72-hour policy addition is not included in this reply.
 
 Missing fields: wig count, Reel inclusion/count, Power Suit inclusion, outfit
 ownership/notes, mount size/count, backdrop design and photobook cover type.
-Existing booleans do not represent quantities/designs/sizes. The six uncontested
+Existing booleans do not represent quantities/designs/sizes. The eight
 edition cards use explicit inclusion lists transcribed from seed/FAQ text in
 src/config/edition-inclusions.ts, not name-based renderer rules. The original
 selling points are retained, including A3/A2 mounts, wig counts and the Goddess
-Reel/Power Suit. Empress has no reference list and is withheld. Runtime structured
+Reel/Power Suit. Aura is included as the entry edition. Runtime structured
 fields are compared with the reference; mismatches are logged by field name and
 withheld. No automatic choice between conflicting sources or DB updates occurs.
 This is a temporary seed reference, not live-DB certification. Free-text runtime

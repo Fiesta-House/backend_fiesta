@@ -108,7 +108,7 @@ export async function getPackageCatalogReply(_showInclusions = false, userMessag
       const canonicalName = canonicalEditionName(pkg.name);
       const differences = differingInclusionFields(canonicalName, pkg);
       if (differences.length) console.warn('Edition fields disagree with seed inclusion reference:', pkg.name, differences.join(', '));
-      return EDITIONS_PENDING_OWNER_CONFIRMATION.includes(canonicalName);
+      return differences.length > 0 || EDITIONS_PENDING_OWNER_CONFIRMATION.includes(canonicalName);
     };
     const requested = editions.filter((pkg) => new RegExp(`\\b${pkg.name.replace(/^THE /, '')}\\b`, 'i').test(userMessage));
     if (requested.length === 1) {

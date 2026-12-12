@@ -220,7 +220,7 @@ export function buildAboutBusinessReply(): string {
   return [
     'Fiesta House Maternity is a luxury maternity photography studio in Parklands, Nairobi.',
     'We photograph expecting mothers in our studio, and every edition includes professional makeup and styled outfits from our wardrobe.',
-    'You can choose from seven editions, add optional extras, or ask us for a bespoke experience. We also help mothers travelling from outside Nairobi.',
+    'You can choose from eight editions, add optional extras, or ask us for a bespoke experience. We also help mothers travelling from outside Nairobi.',
     `You can see the editions here: ${OFFICIAL_WEBSITE_URLS.packages}`,
     'How can I help you today?',
   ].join('\n');
