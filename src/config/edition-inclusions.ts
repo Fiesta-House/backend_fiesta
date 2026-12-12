@@ -49,9 +49,9 @@ export const SEED_EDITION_INCLUSIONS: Record<string, EditionInclusionReference> 
     inclusions: ['Session length: 3.5 hours', '35 final edited photos', 'Professional makeup', '4 studio outfits with styling', 'Fiesta House Power Suit', '2 styled wigs', 'Custom balloon backdrop with flowers', 'Hardcover photobook (8x8")', '1 A3 fine art mount'],
   },
   'THE GODDESS': {
-    duration: '5 hours', images: 40, makeup: true, outfits: 5, styling: true,
+    duration: '5 hours', images: 30, makeup: true, outfits: 5, styling: true,
     photobook: true, photobookSize: '8x8"', mount: true, balloonBackdrop: true, wig: true,
-    inclusions: ['Session length: 5 hours', '40 final edited photos', 'Professional makeup', '5 studio outfits with styling, including the Power Suit', '2 styled wigs', 'Custom balloon backdrop with flowers OR Goddess Sculpture Set (one option)', '1 professionally produced Reel', 'Hardcover photobook (8x8")', '1 A2 fine art mount'],
+    inclusions: ['Session length: 5 hours', '30 final edited photos', 'Professional makeup', '5 studio outfits with styling, including the Power Suit', '2 styled wigs', 'Custom balloon backdrop with flowers OR Goddess Sculpture Set (one option)', '1 professionally produced Reel', 'Hardcover photobook (8x8")', '1 A2 fine art mount'],
   },
 };
 

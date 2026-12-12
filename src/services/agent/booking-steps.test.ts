@@ -291,7 +291,7 @@ test('"tell me about the business" describes the studio; "is this Fiesta?" keeps
   agent.naturalAssistantMode = true;
   const about = await say('so tell me about the business and what you people do');
   assert.match(about, /^Fiesta House Maternity is a luxury maternity photography studio in Parklands, Nairobi\./);
-  assert.match(about, /seven editions[\s\S]*session-packages|seven editions[\s\S]*https:\/\//);
+  assert.match(about, /eight editions[\s\S]*session-packages|eight editions[\s\S]*https:\/\//);
   assert.equal(await say('Is this fiesta maternity house'), 'Welcome to Fiesta House Maternity. What kind of session are you planning?');
   assert.equal(state.modelCalls, 0);
 });

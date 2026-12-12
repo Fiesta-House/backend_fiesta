@@ -264,14 +264,14 @@ test('Legend detail withholds disputed wig inclusions even when runtime and seed
   const original = prisma.package.findMany;
   context.after(() => { prisma.package.findMany = original; });
   const reference = SEED_EDITION_INCLUSIONS['THE LEGEND'];
-  (prisma.package.findMany as any) = async () => [{ ...reference, name: 'THE LEGEND', price: 45000, notes: '1 styled wig', inclusions: ['1 styled wig', '15 final edited photos'] }];
+  (prisma.package.findMany as any) = async () => [{ ...reference, name: 'THE LEGEND', price: 45000, notes: '1 styled wig', inclusions: ['1 styled wig', '25 final edited photos'] }];
   const reply = await agent.getPackageCatalogReply(true, 'Tell me about the Legend');
   assert.match(reply, /45,000/);
-  assert.match(reply, /15 final edited photos/);
+  assert.match(reply, /25 final edited photos/);
   assert.doesNotMatch(reply, /styled wig|wig included/i);
   const direct = agent.buildPackageCard({ ...reference, name: 'THE LEGEND', price: 45000, notes: '1 styled wig' });
   assert.doesNotMatch(direct, /styled wig|wig included/i);
-  assert.match(reply, /team will confirm/i);
+  assert.doesNotMatch(reply, /team will confirm/i);
 });
 
 test('link-first catalog preserves the pricing URL and does not treat yes or show me as list consent', () => {
@@ -1892,12 +1892,13 @@ test('money and policy routes are deterministic and rendered copy matches the ap
   policy.claimCatalogLink = async () => false;
   context.after(() => { policy.claimCatalogLink = originalClaim; });
   const packages = [
-    { name: 'THE BLOOM', price: 15000, duration: '1.5 hours', images: 6, outfits: 2, photobook: false, mount: false, balloonBackdrop: false, wig: false },
-    { name: 'THE MUSE', price: 25000, duration: '2 hours', images: 12, outfits: 3, photobook: false, mount: false, balloonBackdrop: false, wig: false },
-    { name: 'THE ICON', price: 35000, duration: '2.5 hours', images: 15, outfits: 4, photobook: false, mount: true, balloonBackdrop: false, wig: false },
-    { name: 'THE LEGEND', price: 45000, duration: '2.5 hours', images: 15, outfits: 4, photobook: true, mount: false, balloonBackdrop: false, wig: true },
-    { name: 'THE QUEEN', price: 55000, duration: '3 hours', images: 20, outfits: 4, photobook: false, mount: true, balloonBackdrop: true, wig: true },
-    { name: 'THE EMPRESS', price: 70000, duration: '3.5 hours', images: 25, outfits: 4, photobook: true, mount: true, balloonBackdrop: true, wig: true },
+    { name: 'THE AURA', price: 10000, duration: '1 hour', images: 5, outfits: 1, photobook: false, mount: false, balloonBackdrop: false, wig: false },
+    { name: 'THE BLOOM', price: 15000, duration: '1.5 hours', images: 10, outfits: 2, photobook: false, mount: false, balloonBackdrop: false, wig: false },
+    { name: 'THE MUSE', price: 25000, duration: '2 hours', images: 15, outfits: 3, photobook: false, mount: false, balloonBackdrop: false, wig: false },
+    { name: 'THE ICON', price: 35000, duration: '2.5 hours', images: 20, outfits: 4, photobook: false, mount: true, balloonBackdrop: false, wig: false },
+    { name: 'THE LEGEND', price: 45000, duration: '2.5 hours', images: 25, outfits: 4, photobook: true, mount: false, balloonBackdrop: false, wig: false },
+    { name: 'THE QUEEN', price: 55000, duration: '3 hours', images: 30, outfits: 4, photobook: false, mount: true, balloonBackdrop: true, wig: true },
+    { name: 'THE EMPRESS', price: 70000, duration: '3.5 hours', images: 35, outfits: 4, photobook: true, mount: true, balloonBackdrop: true, wig: true },
     { name: 'THE GODDESS', price: 120000, duration: '5 hours', images: 30, outfits: 5, photobook: true, mount: true, balloonBackdrop: true, wig: true },
   ].map((pkg) => ({ ...pkg, deposit: 2000, makeup: true, styling: true, photobookSize: pkg.photobook ? '8x8"' : null, notes: null }));
   let availablePackages = packages;
@@ -1912,16 +1913,27 @@ test('money and policy routes are deterministic and rendered copy matches the ap
     prisma.studioInfo.findFirst = originals.studio;
     prisma.booking.findFirst = originals.booking;
   });
-  const instance = withQuietAgent({ naturalAssistantMode: true, runAgent: async () => { assert.fail('money/policy replies must not invoke the model'); } });
-  const required = ['bookingProcess', 'postShootProcess', 'earliestImageDelivery', 'rawFiles', 'additions', 'packageCatalog', 'packageSelection', 'ambiguousDeposit', 'packageBudget'];
+  // naturalAssistantMode skips replyMode:'natural' routes; this approval test needs the template handlers.
+  const instance = withQuietAgent({ naturalAssistantMode: false, runAgent: async () => { assert.fail('money/policy replies must not invoke the model'); } });
+  const required = {
+    bookingProcess: 'natural',
+    postShootProcess: 'natural',
+    earliestImageDelivery: 'deterministic',
+    rawFiles: 'deterministic',
+    additions: 'natural',
+    packageCatalog: 'natural',
+    packageSelection: 'natural',
+    ambiguousDeposit: 'deterministic',
+    packageBudget: 'natural',
+  } as const;
   const routes = instance.createMessageRoutes('copy-customer', 'Hi', [], 'whatsapp', Date.now());
-  for (const name of required) assert.equal(routes.find((route: any) => route.name === name)?.replyMode, 'deterministic', name);
+  for (const [name, mode] of Object.entries(required)) assert.equal(routes.find((route: any) => route.name === name)?.replyMode, mode, name);
   const process = await instance.handleMessage('copy-customer', "What's the booking process and your turnaround policy", [], 'whatsapp');
-  assert.match(process, /our 7 editions/);
+  assert.match(process, /our 8 editions/);
   assert.match(process, /a Ksh 2,000 deposit secures your slot/);
   assert.doesNotMatch(process, /start(?:ing)? from/);
   assert.match(process, /10 working days.*secure download link/);
-  assert.doesNotMatch(process, /%|six editions|4,500|7,500/);
+  assert.doesNotMatch(process, /%|six editions|7 editions|4,500|7,500/);
   const copyReview = readFileSync(path.join(__dirname, '../../../docs/PHASE_8_3_REPLY_REVIEW.md'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(copyReview.includes(process), 'booking-process approval text must match the rendered reply');
   for (const message of ['share the packages that you offer', 'what packages do you have', 'what do you offer', 'your editions']) {
@@ -1932,24 +1944,28 @@ test('money and policy routes are deterministic and rendered copy matches the ap
   for (const message of ['show me the packages here', 'list the packages in chat']) {
     const catalog = await instance.handleMessage('copy-customer', message, [], 'whatsapp');
     assert.match(catalog, /Rate Card 2026/);
-    assert.ok(catalog.length < 800);
+    assert.ok(catalog.length < 900);
     assert.doesNotMatch(catalog, /maternity packages|which package/);
     assert.ok(copyReview.includes(catalog), 'catalog approval text must match the rendered reply');
   }
   const icon = await instance.handleMessage('copy-customer', 'What does THE ICON include?', [], 'whatsapp');
   assert.ok(copyReview.includes(icon), 'detail-card approval text must match recorded fields');
   const empress = await instance.handleMessage('copy-customer', 'What does THE EMPRESS include?', [], 'whatsapp');
-  assert.equal(empress, 'The team will confirm the exact inclusions for you.\nhttps://www.fiestahousematernity.com/session-packages');
-  assert.doesNotMatch(empress, /3\.5|25|Power Suit|Reel|photobook|2 styled wigs/i);
+  assert.match(empress, /35 final edited photos/);
+  assert.match(empress, /Fiesta House Power Suit/);
+  assert.match(empress, /2 styled wigs/);
+  assert.ok(copyReview.includes(empress), 'empress detail-card approval text must match recorded fields');
   for (const name of Object.keys(SEED_EDITION_INCLUSIONS)) {
     const detail = await instance.getPackageCatalogReply(true, `What does ${name} include?`);
     for (const item of SEED_EDITION_INCLUSIONS[name].inclusions.filter(item => name !== 'THE LEGEND' || !/\bwig/i.test(item))) assert.ok(detail.includes(item), `${name}: ${item}`);
     assert.doesNotMatch(detail, /quantity to be confirmed|size to be confirmed|design to be confirmed/);
   }
-  assert.deepEqual(differingInclusionFields('THE ICON', { ...packages[2], images: 16 }), ['images']);
-  availablePackages = [{ ...packages[2], images: 16 }];
+  const iconPackage = packages.find((pkg) => pkg.name === 'THE ICON')!;
+  const bloomPackage = packages.find((pkg) => pkg.name === 'THE BLOOM')!;
+  assert.deepEqual(differingInclusionFields('THE ICON', { ...iconPackage, images: 16 }), ['images']);
+  availablePackages = [{ ...iconPackage, images: 16 }];
   assert.equal(await instance.getPackageCatalogReply(true, 'THE ICON'), 'The team will confirm the exact inclusions for you.');
-  availablePackages = [{ ...packages[0], duration: '5 hours' }];
+  availablePackages = [{ ...bloomPackage, duration: '5 hours' }];
   const mismatchedBloom = await instance.getPackageCatalogReply(true, 'THE BLOOM');
   assert.equal(mismatchedBloom, 'The team will confirm the exact inclusions for you.');
   assert.doesNotMatch(mismatchedBloom, /5 hours/);

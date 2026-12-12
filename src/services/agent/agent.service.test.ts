@@ -1865,13 +1865,14 @@ test('six inclusion references agree with the actual seed and local FAQ facts', 
     const answer = faq.find((entry) => entry.id === `pkg_${name.replace(/^THE /, '').toLowerCase()}`)?.answer || '';
     assert.ok(answer.includes(`${reference.duration} studio time`), `${name}: FAQ duration`);
     assert.ok(answer.includes(`${reference.images} final edited photos`), `${name}: FAQ photos`);
-    assert.ok(new RegExp(`${reference.outfits} studio outfits(?: for the expectant mother)? \\+ styling`).test(answer), `${name}: FAQ outfits`);
+    assert.ok(new RegExp(`${reference.outfits} studio outfits?(?: for the expectant mother)?(?: \\+ styling| with styling)`).test(answer), `${name}: FAQ outfits`);
     for (const item of reference.inclusions) {
       if (/styled wigs?$|fine art mount$|Power Suit|Reel/.test(item)) assert.ok(answer.includes(item.replace(/^5 studio outfits with styling, including the /, '')), `${name}: ${item}`);
     }
   }
-  assert.equal(Object.keys(SEED_EDITION_INCLUSIONS).length, 6);
-  assert.equal(SEED_EDITION_INCLUSIONS['THE EMPRESS'], undefined);
+  assert.equal(Object.keys(SEED_EDITION_INCLUSIONS).length, 8);
+  assert.ok(SEED_EDITION_INCLUSIONS['THE AURA']);
+  assert.ok(SEED_EDITION_INCLUSIONS['THE EMPRESS']);
 });
 
 test('edition names cannot create unrecorded inclusions in cards', () => {
@@ -1897,11 +1898,11 @@ test('answers package-inclusion follow-ups from stored package facts', async () 
   const originalFindMany = prisma.package.findMany;
   (prisma.package.findMany as any) = async () => [
     {
-      name: 'THE BLOOM', price: 15000, duration: '1.5 hours', images: 6, makeup: true, outfits: 2,
+      name: 'THE BLOOM', price: 15000, duration: '1.5 hours', images: 10, makeup: true, outfits: 2,
       styling: true, photobook: false, photobookSize: null, mount: false, balloonBackdrop: false, wig: false, notes: null,
     },
     {
-      name: 'THE ICON', price: 35000, duration: '2.5 hours', images: 15, makeup: true, outfits: 4,
+      name: 'THE ICON', price: 35000, duration: '2.5 hours', images: 20, makeup: true, outfits: 4,
       styling: true, photobook: false, photobookSize: null, mount: true, balloonBackdrop: false, wig: false, notes: null,
     },
   ];
@@ -1909,11 +1910,11 @@ test('answers package-inclusion follow-ups from stored package facts', async () 
   try {
     const reply = await agent.getPackageCatalogReply(true);
     assert.match(reply || '', /Here are our maternity editions/);
-    assert.match(reply || '', /THE BLOOM - Ksh 15,000 \| 1\.5 hours \| 6 edited photos/);
+    assert.match(reply || '', /THE BLOOM - Ksh 15,000 \| 1\.5 hours \| 10 edited photos/);
     assert.equal(conversationFlows.isPackageInclusionFollowUp('so what does each come with', [{ role: 'assistant', content: reply! }]), true);
     for (const term of ['packages', 'editions']) assert.equal(conversationFlows.isPackageCatalogRequest(`what ${term} do you have`), true);
     const detail = await agent.getPackageCatalogReply(true, 'What does THE ICON include?');
-    assert.match(detail || '', /15 final edited photos[\s\S]*4 studio outfits with styling[\s\S]*1 A3 fine art mount/);
+    assert.match(detail || '', /20 final edited photos[\s\S]*4 studio outfits with styling[\s\S]*1 A3 fine art mount/);
     assert.doesNotMatch(detail || '', /THE BLOOM|size to be confirmed/);
     assert.doesNotMatch(reply || '', /THE BLOOM[\s\S]*?- 5 hours|THE BLOOM[\s\S]*?25 final edited photos/);
   } finally {

@@ -224,6 +224,7 @@ export class BookingController {
    */
   async getServices(req: Request, res: Response) {
     const services = [
+      { name: 'THE AURA', duration: 60 },
       { name: 'THE BLOOM', duration: 90 },
       { name: 'THE MUSE', duration: 120 },
       { name: 'THE ICON', duration: 150 },
